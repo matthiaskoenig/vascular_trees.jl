@@ -114,3 +114,8 @@
 .pipeline-tbl table { font-size: 0.6em; margin-top: 0.8em; }
 /* plain text at the same size as the cards (0.6em) */
 .text-06 { font-size: 0.6em; }
+
+/* counting slides: plain table, numbers right-aligned */
+table.count { border-collapse: collapse; font-size: 0.6em; }
+table.count th, table.count td { border: 1px solid #cbd5e0; padding: 4px 8px; text-align: right; }
+table.count th { background: #edf2f7; }

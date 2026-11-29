@@ -34,7 +34,7 @@ How?
 
 - every edge is a **Poiseuille tube**: flow $\propto$ pressure difference
 - **mass conservation** at every node → one linear equation per edge
-- boundary rows: inflows $Q$, pressure drops, common terminal pressure
+- boundary rows: inflows $Q$, pressure drops, absolute pressure, leaf pressure per tree
 - one **sparse linear system** $A\,x = b$
 :::
 
@@ -201,7 +201,7 @@ $$
 <tr><th style="text-align:right">edges of B</th><td class="e">0</td><td class="e">0</td><td class="e">0</td><td class="B">C<sub>B</sub></td><td class="e">0</td><td class="e">0</td></tr>
 <tr><th style="text-align:right">outflow balance</th><td class="e">0</td><td class="e">0</td><td class="V">± c</td><td class="B">± c</td><td class="g">−1, −1</td><td class="e">0</td></tr>
 <tr><th style="text-align:right">pressure drops</th><td class="A">+1</td><td class="P">+1</td><td class="V">−1</td><td class="B">−1</td><td class="e">0</td><td class="T">ΔP</td></tr>
-<tr><th style="text-align:right">common leaf pressure</th><td class="A">±1</td><td class="P">±1</td><td class="V">±1</td><td class="B">±1</td><td class="e">0</td><td class="e">0</td></tr>
+<tr><th style="text-align:right">leaf pressure per tree</th><td class="A">±1</td><td class="P">±1</td><td class="V">±1</td><td class="B">±1</td><td class="e">0</td><td class="e">0</td></tr>
 </table>
 ```
 
@@ -412,11 +412,11 @@ Only a **spanning set** of (inflow, outflow) pairs: first inflow with every outf
 first outflow with every other inflow → $n_\text{in}+n_\text{out}-1$ rows:
 
 $$
-p_{r_a} - p_{r_b} \;=\; \big(P_a - P_b\big)\cdot 133.322
+p_{r_a} - p_{r_b} \;=\; P_a - P_b
 \qquad a\in\text{in},\ b\in\text{out}
 $$
 
-$P_t$ from `TreePressures` (mmHg) → right side $b$ in Pa
+$P_t$ from `TreePressures` (mmHg) → right side $b$
 :::
 :::
 
@@ -424,12 +424,12 @@ $P_t$ from `TreePressures` (mmHg) → right side $b$ in Pa
 ::: {.text-06}
 `Rectangle_quad` (in: A, P · out: V, B)
 
-| row | equation | $b$ [mmHg] | $b$ [Pa] |
-|:--|:--|--:|--:|
-| A–V | $p_{r_A} - p_{r_V}$ | 77 | 10 266 |
-| A–B | $p_{r_A} - p_{r_B}$ | 76 | 10 132 |
-| P–V | $p_{r_P} - p_{r_V}$ | 7 | 933 |
-| ~~P–B~~ | dropped: P–B = A–B + P–V − A–V | 6 | — |
+| row | equation | $b$ [mmHg] |
+|:--|:--|--:|
+| A–V | $p_{r_A} - p_{r_V}$ | 77 |
+| A–B | $p_{r_A} - p_{r_B}$ | 76 |
+| P–V | $p_{r_P} - p_{r_V}$ | 7 |
+| ~~P–B~~ | dropped: P–B = A–B + P–V − A–V | 6 |
 
 `Rectangle_trio`: A–V, P–V (nothing dropped)
 :::
@@ -440,68 +440,17 @@ $P_t$ from `TreePressures` (mmHg) → right side $b$ in Pa
 `add_pressure_drop_boundary!` — with the absolute pressure row, the only rows with a non-zero right side
 :::
 
-## Common terminal pressure {#terminal}
-
-:::: {.columns}
-::: {.column width="45%"}
-```{=html}
-<svg viewBox="0 0 380 240" width="100%" role="img" aria-label="Leaves of all four trees are tied to one common pressure">
-  <circle cx="190" cy="120" r="38" fill="#fbe3d0" stroke="#c05621" stroke-width="2"/>
-  <text x="190" y="116" text-anchor="middle" font-size="15">p<tspan font-size="11" dy="4">leaf</tspan></text>
-  <text x="190" y="138" text-anchor="middle" font-size="11" fill="#4a5568">one value</text>
-  <g font-size="13" text-anchor="middle">
-    <circle cx="50" cy="40" r="14" fill="#f9d0d0" stroke="#c53030"/><text x="50" y="45">A</text>
-    <circle cx="50" cy="200" r="14" fill="#e8d6f0" stroke="#6b46c1"/><text x="50" y="205">P</text>
-    <circle cx="330" cy="40" r="14" fill="#cfe0f3" stroke="#2b6cb0"/><text x="330" y="45">V</text>
-    <circle cx="330" cy="200" r="14" fill="#dcf0d2" stroke="#2f855a"/><text x="330" y="205">B</text>
-  </g>
-  <g stroke="#a0aec0" stroke-width="2" stroke-dasharray="4,3">
-    <line x1="62" y1="50" x2="158" y2="100"/><line x1="62" y1="190" x2="158" y2="140"/>
-    <line x1="318" y1="50" x2="222" y2="100"/><line x1="318" y1="190" x2="222" y2="140"/>
-  </g>
-  <text x="50" y="72" text-anchor="middle" font-size="11" fill="#4a5568">leaves j</text>
-  <text x="50" y="232" text-anchor="middle" font-size="11" fill="#4a5568">leaves j</text>
-  <text x="330" y="72" text-anchor="middle" font-size="11" fill="#4a5568">leaves i</text>
-  <text x="330" y="232" text-anchor="middle" font-size="11" fill="#4a5568">leaves i</text>
-</svg>
-```
-:::
-
-::: {.column width="55%"}
-::: {.text-06}
-Leaves $L$ = end nodes of all preterminal (group 2) edges, **all trees**:
-
-- inflow edge $(i, j)$ → leaf $j$
-- outflow edge $(i, j)$ (reversed) → leaf $i$
-
-All leaves have the **same pressure** — no matching of terminals between trees:
-
-$$
-p_{\ell_1} - p_{\ell} \;=\; 0 \qquad \forall\, \ell \in L\setminus\{\ell_1\}
-$$
-
-- $|L| - 1$ rows, right side $0$
-- only the tree `.arrow` tables are used (no `T.arrow`, no `synch_idx`)
-- the whole capillary bed acts as **one node**
-:::
-:::
-::::
-
-::: {.small .center .muted}
-`add_terminal_pressure_boundary!`
-:::
-
 ## Absolute pressure: fix $p_1$ of tree A {#absolute}
 
 ::: {.text-06}
 All rows so far contain only **differences** → $p \to p + C$ is a null vector. One more row fixes the level:
 
 $$
-p^{A}_1 \;=\; P_A \cdot 133.322 \;=\; 80 \cdot 133.322 \;=\; 10\,666\ \text{Pa}
+p^{A}_1 \;=\; P_A \;=\; 80\ \text{mmHg}
 $$
 
-- node 1 of tree A: column $\text{col\_offset}_A + 1$, one entry $+1$, right side in Pa
-- written after the terminal rows
+- node 1 of tree A: column $\text{col\_offset}_A + 1$, one entry $+1$, right side $P_A$
+- written after the leaf-pressure rows
 - with it every pressure is fixed by the pressure drops, so the other three root pressures follow
 :::
 
@@ -541,7 +490,7 @@ for (id, df) in tree_dfs            # order of vascular_trees
 end
 outflow balance row       # all outflow trees, -ΣQ
 pressure-drop rows        # spanning (in, out) pairs, b ≠ 0
-common leaf pressure rows # p_ℓ1 - p_ℓ = 0
+leaf pressure rows        # per tree: p_ℓ1 - p_ℓ = 0
 absolute pressure row     # p_1(A) = 80 mmHg
 compact empty rows / columns
 A = sparse(rows, cols, values, n_rows, n_cols)
@@ -555,136 +504,135 @@ HTML report (`html_report = true`): symbolic matrix, diagonal highlighted, click
 :::
 ::::
 
-## Counting equations: `Rectangle_quad_500` {#counting}
+## Counting 1: the unknowns {#count-unknowns}
+
+`Rectangle_quad_500` — data from the `.arrow` tables. **How many unknowns?** (press → to reveal)
+
+::: {.text-06}
+| tree | nodes $n_t$ | leaves $L_t$ | inflow? |
+|:--|--:|--:|:--|
+| A | 1094 | 547 | yes |
+| P | 1094 | 547 | yes |
+| V | 1094 | 547 | no |
+| B | 1094 | 547 | no |
+:::
+
+::: {.fragment}
+one pressure per node: $\sum_t n_t = 4\cdot1094 = $ **4376**
+:::
+
+::: {.fragment}
+one flow $Q_t$ per **inflow** tree: $n_\text{in} = 2$
+:::
+
+::: {.fragment}
+$$
+\#\text{unknowns} \;=\; 4376 + 2 \;=\; \mathbf{4378}
+$$
+:::
+
+## Counting 2: rows of the $c\,(p_i - p_j)$ equations {#count-inner}
+
+**How many rows do the inner-edge equations give, and how many unknowns are left?**
+
+:::: {.columns}
+::: {.column width="62%"}
+::: {.text-06}
+| tree | edges | group 0 | group 1 | group 2 | group 3 | rows $c(p_i - p_j)$ | unknowns left |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| A | 1641 | 1 | 546 | 547 | 547 | [546]{.fragment} | [4378 − 546 = **3832**]{.fragment} |
+| P | 1641 | 1 | 546 | 547 | 547 | [546]{.fragment} | [3832 − 546 = **3286**]{.fragment} |
+| V | 1641 | 1 | 546 | 547 | 547 | [546]{.fragment} | [3286 − 546 = **2740**]{.fragment} |
+| B | 1641 | 1 | 546 | 547 | 547 | [546]{.fragment} | [2740 − 546 = **2194**]{.fragment} |
+
+group 0 marginal · group 1 inner · group 2 preterminal · group 3 self-edge
+:::
+:::
+
+::: {.column width="38%"}
+::: {.text-06}
+::: {.fragment}
+- **only group 1** edges get a $c_k(p_i-p_j)=\dots$ row — one row per inner edge
+:::
+::: {.fragment}
+- group 0 (root), group 2 (leaf edges) and group 3 (self-edges): **no row here**
+:::
+::: {.fragment}
+- rows per tree: $n_t - L_t - 1 = 1094-547-1 = 546$
+:::
+::: {.fragment}
+$$\sum = 4\cdot546 = 2184$$
+$$4378 - 2184 = \mathbf{2194}\ \text{still needed}$$
+:::
+:::
+:::
+::::
+
+::: {.small .center .muted}
+next: boundary rows — $Q_t$ rows, outflow balance, pressure drops, absolute pressure, leaf pressures
+:::
+
+## Counting 3: `add_terminal_pressure_boundary!` {#count-leaves}
+
+**Leaves of one tree have one pressure** (trees may differ): every leaf is tied to the first leaf of its tree
+
+$$
+p_{\ell_{t,1}} - p_{\ell_{t,m}} = 0 \qquad m = 2,\dots,L_t
+$$
 
 :::: {.columns}
 ::: {.column width="60%"}
 ::: {.text-06}
-**1. Start from the vector of unknowns** — each tree: $n=1094$ nodes, $L=547$ leaves
-
-$x$: $4\cdot1094$ pressures $+\ 2$ ($Q_A, Q_P$) $=$ **4378**. Every block of rows takes some off:
-
-| step | rows | still missing |
-|:--|--:|--:|
-| unknowns | | **4378** |
-| tree A: $n-L$ (546 inner + root) | 547 | 3831 |
-| tree P: $n-L$ | 547 | 3284 |
-| tree V: $n-L-1$ (root is in the balance) | 546 | 2738 |
-| tree B: $n-L-1$ | 546 | 2192 |
-| outflow balance | 1 | 2191 |
-| pressure drops: $n_\text{in}+n_\text{out}-1$ | 3 | 2188 |
-| common leaf pressure: $\sum L - 1$ | 2187 | **1** |
-| absolute pressure $p^A_1$ | 1 | **0** ✓ |
+| tree | leaves $L_t$ | rows $L_t - 1$ | unknowns left |
+|:--|--:|--:|--:|
+| (after Counting 2) | | | 2194 |
+| A | 547 | [546]{.fragment} | [2194 − 546 = **1648**]{.fragment} |
+| P | 547 | [546]{.fragment} | [1648 − 546 = **1102**]{.fragment} |
+| V | 547 | [546]{.fragment} | [1102 − 546 = **556**]{.fragment} |
+| B | 547 | [546]{.fragment} | [556 − 546 = **10**]{.fragment} |
 :::
 :::
 
 ::: {.column width="40%"}
 ::: {.text-06}
-**2. How many more?** — the last number in the column
-
-- without the absolute row: **1** missing
-- one leaf pressure **per tree**: leaf rows $\sum(L_t-1)=2184$ → **4** missing (after pressure drops, before absolute row: $T$)
-
-**3. Which equations can close it?**
-
-- absolute pressure (used)
-- total flow $Q_A+Q_P=Q_\text{tot}$
-- flow split $A:P$, $V:B$
-- fixed leaf pressure per tree
-- leaf coupling by a sinusoid conductance
-
-per-tree leaf pressure: absolute + 2 splits + total flow = 4 ✓
+::: {.fragment}
+- $\sum_t (L_t - 1) = 4\cdot546 = 2184$ rows, right side $0$
+:::
+::: {.fragment}
+- one common value for all trees would give $4\cdot547-1 = 2187$ rows (3 more)
+:::
+::: {.fragment}
+- **10 unknowns are still without an equation**
+:::
 :::
 :::
 ::::
 
-::: {.small .center .muted}
-general: $\#\text{unknowns}=\sum_t n_t + n_\text{in}$, $E=\sum_t n_t + n_\text{in}-1$ before the absolute row ($L_t$ cancels) · `Rectangle_trio` (2→1): $3\cdot1094+2=3284$ → 1640 + 1 + 2 + 1640 = 3283, +1 absolute = 3284 ✓ (by count)
-:::
+## Counting 4: options for the other boundaries {#count-options}
 
-## Current result: `Rectangle_quad_500` {#report}
+**10 left.** Which boundary rows can we add, and how many rows does each give?
 
-:::: {.columns}
-::: {.column width="55%"}
 ::: {.text-06}
-**Trees** (pressures in mmHg, flow in L/s and L/min)
-
-| tree | $p_1$ | $p_\text{root}$ | $p_\text{leaves}$ | $Q$ [L/s] (L/min) | share |
-|:--|--:|--:|--:|--:|--:|
-| A in | 80.0 | 80.0 | 10.45 | 0.0714 (4.28) | 104.2 % |
-| P in | 10.0 | 10.0 | 10.45 | **−0.0029** (−0.17) | −4.2 % |
-| V out | 3.0 | 3.0 | 10.45 | 0.0684 (4.10) | 99.8 % |
-| B out | 4.0 | 4.0 | 10.45 | 0.0001 (0.007) | 0.2 % |
-
-- $\sum Q_\text{in} = \sum Q_\text{out}$ = 0.0685 L/s
-- **P has negative flow**: the common leaf pressure (10.45) is above its root (10)
-:::
+| boundary condition | equation | rows | left |
+|:--|:--|--:|--:|
+| inflow of each inflow tree, `add_inflow_boundary!` | $Q_t = \sum_{s} c_s\,(p_i - p_h)$ | [2]{.fragment} | [8]{.fragment} |
+| outflow balance, `add_outflow_boundary!` | $\sum_\text{out} c\,(p_g - p_i) - \sum_t Q_t = 0$ | [1]{.fragment} | [7]{.fragment} |
+| pressure drops (spanning pairs), `add_pressure_drop_boundary!` | $p_{r_a} - p_{r_b} = P_a - P_b$ | [3]{.fragment} | [4]{.fragment} |
+| absolute pressure | $p^A_1 = P_A$ | [1]{.fragment} | [**3**]{.fragment} |
 :::
 
-::: {.column width="45%"}
+::: {.fragment}
 ::: {.text-06}
-**Check of the boundary conditions** (`pressure_report_<id>.html`)
+**3 rows are still missing** — candidates (each gives the rows shown):
 
-| condition | expected | actual |
-|:--|--:|--:|
-| root pressures A, P, V, B (implied, not a row) | 80, 10, 3, 4 | ✓ (1e−15) |
-| drops A–V, A–B, P–V | 77, 76, 7 | ✓ |
-| drop P–B (implied) | 6 | ✓ |
-| $p_1$ of A | 80 | ✓ |
-| leaf pressure spread | 0 | ✓ |
-| mass balance | 0 | ✓ (6e−17) |
+| option | equation | rows |
+|:--|:--|--:|
+| total flow | $Q_A + Q_P = Q_\text{tot}$ | 1 |
+| flow splits | $Q_A : Q_P$, $V : B$ | $(n_\text{in}-1)+(n_\text{out}-1) = 2$ |
+| leaf pressure of a tree given | $p_{\ell,t} = P_{\ell,t}$ | 1 per tree, at most 3 |
+| root flow instead of root pressure | $Q_t$ given | 1 per tree |
+| coupling of leaves between trees | $Q = c_s\,(p_{\ell,a} - p_{\ell,b})$ | per coupling |
 :::
-:::
-::::
-
-::: {.small .center .muted}
-4378 × 4378, rank 4378 · report written after every solve: `write_pressure_report`
-:::
-
-## Proposed step: leaf pressure per tree {#proposal}
-
-:::: {.columns}
-::: {.column width="52%"}
-::: {.text-06}
-**Change**: leaves of **one tree** share a pressure $p_{\ell,t}$, different trees may differ
-
-$p_{\ell_{t,1}} - p_{\ell_{t,m}} = 0$ for every leaf $m>1$ of tree $t$ → $L_t-1$ rows per tree
-
-| step (`Rectangle_quad_500`) | rows | still missing |
-|:--|--:|--:|
-| unknowns | | 4378 |
-| tree rows (A, P, V, B) | 547 + 547 + 546 + 546 | 2192 |
-| outflow balance | 1 | 2191 |
-| pressure drops (spanning) | 3 | 2188 |
-| leaf rows **per tree**: $4\cdot(547-1)$ | 2184 | **4** |
-| absolute pressure $p^A_1$ | 1 | **3** |
-
-before: leaf rows $\sum L_t - 1 = 2187$ → $T-1 = 3$ rows fewer
-
-**3 more rows needed** (trio: $T-1 = 2$)
-:::
-:::
-
-::: {.column width="48%"}
-::: {.text-06}
-**What do we know, what can we change**
-
-| now | alternatives |
-|:--|:--|
-| root pressures of all 4 trees: 3 differences + $p^A_1$ | replace by **flows**, e.g. $Q_A$, $Q_P$ given |
-| leaf pressure: one common value (unknown) | **per tree**, then fix 3 more: |
-| | – total flow $Q_A + Q_P = Q_\text{tot}$ |
-| | – splits $A{:}P$ and $V{:}B$ |
-| | – leaf pressure of a tree given |
-| | – leaves of different trees coupled by a sinusoid conductance |
-
-each tree has two ends (root, leaf) and one relation $p_\text{root}-p_\text{leaf}=R_t\,Q_t$ → every tree needs **two** known values among pressure / flow
-:::
-:::
-::::
-
-::: {.small .center .muted}
-check after the change: rows = columns, `rank(A)` = columns, report: P no longer forced above its root pressure
 :::
 
 # Challenges {#challenges background-color="#2b6cb0"}
@@ -693,12 +641,11 @@ check after the change: rows = columns, `rank(A)` = columns, report: P no longer
 
 ::: {.cards}
 ::: {.card}
-**One common terminal pressure**
+**Leaf pressures**
 
-- all leaves of all trees are one node → the **capillary bed has no resistance**
-- terminals cannot differ in pressure → flow distribution only from tree geometry
-- first result (quad): leaf pressure 10.45 mmHg > P root 10 mmHg → **flow in P is reversed**
-- alternative: leaf pressure per tree → $T-1$ rows fewer, closed with flow splits + total flow (see counting)
+- leaves of **one tree** have one pressure, different trees may differ
+- the capillary bed between the trees is not modelled yet
+- open: conditions that fix the flows (total flow, splits, leaf pressures) — see the counting slides
 :::
 
 ::: {.card}
@@ -724,15 +671,15 @@ check after the change: rows = columns, `rank(A)` = columns, report: P no longer
 **Done** (`src/trees_processing/trees/pressure.jl`)
 
 - conductances, inner-edge rows for inflow and outflow trees (one function, sign $\sigma$)
-- boundary rows: $Q_t$ per inflow tree, one outflow balance, pressure drops per (in, out) pair, common leaf pressure
+- boundary rows: $Q_t$ per inflow tree, one outflow balance, pressure drops per (in, out) pair, absolute pressure, leaf pressure per tree
 - assembly in COO form, one `sparse` call; HTML report of the symbolic matrix with row/column highlighting
-- square, full-rank system for `Rectangle_quad_500` (4378 × 4378): spanning pressure-drop rows, absolute pressure $p^A_1$, compact numbering; solved with UMFPACK
+- compact numbering of rows / columns; `Rectangle_quad_500` has 4378 unknowns
 - `node_pressures`, `edge_pressure_drops`, `tree_pressure_results`: pressure per node, drop per edge, aligned with `nodes_ids` / `all_edges`
 
 **Next**
 
-1. run `Rectangle_trio` (graphs not built yet) and check square / full rank
-2. P tree has reversed flow with one common leaf pressure → per-tree leaf pressure with flow splits and total flow
+1. count the rows step by step (counting slides) and decide the missing boundary conditions
+2. run `Rectangle_trio` (graphs not built yet) and check square / full rank
 3. check residual, $\sum Q_\text{in} = \sum Q_\text{out}$; compare with a tree-by-tree (resistance) solution
 4. edge flows $q_k = c_k(p_i - p_j)$ → flow values for the pharmacokinetic simulation
 :::

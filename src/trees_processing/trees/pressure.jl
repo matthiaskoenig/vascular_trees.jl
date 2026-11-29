@@ -49,9 +49,9 @@ function calculate_pressure_distribution(tree_info; html_report::Bool = false)
     outflow_marginal_p_col = Int[] # one per outflow tree, same order as tree_dfs
     inflow_ids  = String[] # tree id belonging to each entry of inflow_marginal_p_col
     outflow_ids = String[] # tree id belonging to each entry of outflow_marginal_p_col
-    # Matrix columns of the leaf-node pressure of every preterminal (group 2) edge, all trees
+    # Matrix columns of the leaf-node pressure of every preterminal (group 2) edge, one vector per tree
     # (inflow (i, j) -> leaf j; outflow, reversed, (i, j) -> leaf i)
-    preterminal_p_cols = Int[]
+    preterminal_p_cols = Vector{Int}[]
 
     # Each tree gets its own block in the matrix: its equations start after
     # the previous trees' equations, its pressure columns after the previous trees' nodes.
@@ -81,11 +81,13 @@ function calculate_pressure_distribution(tree_info; html_report::Bool = false)
         push!(is_inflow ? inflow_ids : outflow_ids, id)
 
         # leaf-pressure columns of this tree's preterminal edges, within THIS tree's block
+        tree_leaf_cols = Int[]
         for (k, group) in enumerate(df.ODE_groups)
             group == 2 || continue # preterminal
             i, j = df.all_edges[k]
-            push!(preterminal_p_cols, col_offset + (is_inflow ? j : i))
+            push!(tree_leaf_cols, col_offset + (is_inflow ? j : i))
         end
+        push!(preterminal_p_cols, tree_leaf_cols)
 
         n_nodes = length(df.nodes_ids)
         append!(pressures, ("p$(i)_$(id)" for i in 1:n_nodes))
@@ -114,7 +116,7 @@ function calculate_pressure_distribution(tree_info; html_report::Bool = false)
     terminal_row = add_pressure_drop_boundary!(rows, cols, values, labels, right_side, pressure_drop_row,
         inflow_marginal_p_col, inflow_ids, outflow_marginal_p_col, outflow_ids, TreePressures().pressures_mmHg)
 
-    # Terminal pressures: all leaves of all trees have the same pressure (right side = 0)
+    # Terminal pressures: all leaves of ONE tree have the same pressure, trees may differ (right side = 0)
     next_row = add_terminal_pressure_boundary!(rows, cols, values, labels, terminal_row, preterminal_p_cols)
 
     # One more row, fix p1 of tree A to its known pressure.
@@ -383,22 +385,25 @@ function add_pressure_drop_boundary!(rows, cols, values, labels, right_side, row
 """
     add_terminal_pressure_boundary!(rows, cols, values, labels, row, preterminal_p_cols)
 
-All leaf nodes (ends of preterminal edges) of all trees have one common pressure.
-Every leaf is tied to the first one, no matching between trees:
+All leaf nodes (ends of preterminal edges) of ONE tree have one common pressure; different trees
+may have different leaf pressures. Within every tree each leaf is tied to the first leaf of that tree:
 
-    p_ref - p_m = 0    for every other leaf m      (right side 0, nothing to write)
+    p_ref,t - p_m = 0    for every other leaf m of tree t      (right side 0, nothing to write)
 
-`preterminal_p_cols` are the matrix columns of the leaf pressures. Returns the next free row.
+`preterminal_p_cols` holds one vector of leaf-pressure matrix columns per tree.
+`Σ_t (L_t - 1)` rows are written. Returns the next free row.
 """
 function add_terminal_pressure_boundary!(rows, cols, values, labels, row, preterminal_p_cols)
-    isempty(preterminal_p_cols) && return row
-    ref_col = preterminal_p_cols[1]
-    for col in @view preterminal_p_cols[2:end]
-        push!(rows, row, row)
-        push!(cols, ref_col, col)
-        push!(values, 1.0, -1.0)
-        push!(labels, "+1", "-1")
-        row += 1
+    for tree_leaf_cols in preterminal_p_cols
+        isempty(tree_leaf_cols) && continue
+        ref_col = tree_leaf_cols[1]
+        for col in @view tree_leaf_cols[2:end]
+            push!(rows, row, row)
+            push!(cols, ref_col, col)
+            push!(values, 1.0, -1.0)
+            push!(labels, "+1", "-1")
+            row += 1
+        end
     end
     return row # next free row
 end

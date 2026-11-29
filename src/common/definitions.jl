@@ -48,13 +48,6 @@ module Definitions
     Boundary pressure of every tree at its marginal node (inlet of an inflow tree,
     outlet of an outflow tree), in mmHg:
 
-    | Tree | Pressure [mmHg] |
-    |:-----|:----------------|
-    | `A`  | 80              |
-    | `P`  | 10              |
-    | `V`  | 3               |
-    | `B`  | 4               |
-
     Converted to Pa in the pressure system (`MMHG_TO_PA` in `trees/pressure.jl`).
     """
     @with_kw struct TreePressures
