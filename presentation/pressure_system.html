@@ -10,7 +10,7 @@
   <meta name="generator" content="quarto-1.11.9">
 
   <meta name="author" content="Mariia Myshkina, Matthias König">
-  <meta name="dcterms.date" content="2026-11-29">
+  <meta name="dcterms.date" content="2026-11-30">
   <title>Pressure system</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -212,7 +212,7 @@ Mariia Myshkina, Matthias König
 </div>
 </div>
 
-  <p class="date">2026-11-29</p>
+  <p class="date">2026-11-30</p>
 </section>
 <section id="question" class="slide level2">
 <h2>The question</h2>
@@ -835,7 +835,7 @@ A_{rc} \;=\; \sum_{n:\ \text{rows}[n]=r,\ \text{cols}[n]=c} \text{values}[n]
 </section>
 <section id="count-unknowns" class="slide level2">
 <h2>Counting 1: the unknowns</h2>
-<p><code>Rectangle_quad_500</code> — data from the <code>.arrow</code> tables. <strong>How many unknowns?</strong> (press → to reveal)</p>
+<p><code>Rectangle_quad_100</code> — data from the <code>.arrow</code> tables. <strong>How many unknowns?</strong> (press → to reveal)</p>
 <div class="text-06">
 <table class="caption-top">
 <thead>
@@ -849,45 +849,45 @@ A_{rc} \;=\; \sum_{n:\ \text{rows}[n]=r,\ \text{cols}[n]=c} \text{values}[n]
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">A</td>
-<td style="text-align: right;">1094</td>
-<td style="text-align: right;">547</td>
+<td style="text-align: right;">226</td>
+<td style="text-align: right;">113</td>
 <td style="text-align: left;">yes</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">P</td>
-<td style="text-align: right;">1094</td>
-<td style="text-align: right;">547</td>
+<td style="text-align: right;">226</td>
+<td style="text-align: right;">113</td>
 <td style="text-align: left;">yes</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">V</td>
-<td style="text-align: right;">1094</td>
-<td style="text-align: right;">547</td>
+<td style="text-align: right;">226</td>
+<td style="text-align: right;">113</td>
 <td style="text-align: left;">no</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">B</td>
-<td style="text-align: right;">1094</td>
-<td style="text-align: right;">547</td>
+<td style="text-align: right;">226</td>
+<td style="text-align: right;">113</td>
 <td style="text-align: left;">no</td>
 </tr>
 </tbody>
 </table>
 </div>
 <div class="fragment">
-<p>one pressure per node: $_t n_t = 4 = $ <strong>4376</strong></p>
+<p>one pressure per node: $_t n_t = 4 = $ <strong>904</strong></p>
 </div>
 <div class="fragment">
 <p>one flow <span class="math inline">\(Q_t\)</span> per <strong>inflow</strong> tree: <span class="math inline">\(n_\text{in} = 2\)</span></p>
 </div>
 <div class="fragment">
 <p><span class="math display">\[
-\#\text{unknowns} \;=\; 4376 + 2 \;=\; \mathbf{4378}
+\#\text{unknowns} \;=\; 904 + 2 \;=\; \mathbf{906}
 \]</span></p>
 </div>
 </section>
 <section id="count-inner" class="slide level2">
-<h2>Counting 2: rows of the <span class="math inline">\(c\,(p_i - p_j)\)</span> equations</h2>
+<h2>Counting 2: inner-edge rows</h2>
 <p><strong>How many rows do the inner-edge equations give, and how many unknowns are left?</strong></p>
 <div class="columns">
 <div class="column" style="width:62%;">
@@ -918,43 +918,43 @@ A_{rc} \;=\; \sum_{n:\ \text{rows}[n]=r,\ \text{cols}[n]=c} \text{values}[n]
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">A</td>
-<td style="text-align: right;">1641</td>
+<td style="text-align: right;">339</td>
 <td style="text-align: right;">1</td>
-<td style="text-align: right;">546</td>
-<td style="text-align: right;">547</td>
-<td style="text-align: right;">547</td>
-<td style="text-align: right;"><span class="fragment">546</span></td>
-<td style="text-align: right;"><span class="fragment">4378 − 546 = <strong>3832</strong></span></td>
+<td style="text-align: right;">112</td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;"><span class="fragment">112</span></td>
+<td style="text-align: right;"><span class="fragment">906 − 112 = <strong>794</strong></span></td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">P</td>
-<td style="text-align: right;">1641</td>
+<td style="text-align: right;">339</td>
 <td style="text-align: right;">1</td>
-<td style="text-align: right;">546</td>
-<td style="text-align: right;">547</td>
-<td style="text-align: right;">547</td>
-<td style="text-align: right;"><span class="fragment">546</span></td>
-<td style="text-align: right;"><span class="fragment">3832 − 546 = <strong>3286</strong></span></td>
+<td style="text-align: right;">112</td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;"><span class="fragment">112</span></td>
+<td style="text-align: right;"><span class="fragment">794 − 112 = <strong>682</strong></span></td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">V</td>
-<td style="text-align: right;">1641</td>
+<td style="text-align: right;">339</td>
 <td style="text-align: right;">1</td>
-<td style="text-align: right;">546</td>
-<td style="text-align: right;">547</td>
-<td style="text-align: right;">547</td>
-<td style="text-align: right;"><span class="fragment">546</span></td>
-<td style="text-align: right;"><span class="fragment">3286 − 546 = <strong>2740</strong></span></td>
+<td style="text-align: right;">112</td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;"><span class="fragment">112</span></td>
+<td style="text-align: right;"><span class="fragment">682 − 112 = <strong>570</strong></span></td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">B</td>
-<td style="text-align: right;">1641</td>
+<td style="text-align: right;">339</td>
 <td style="text-align: right;">1</td>
-<td style="text-align: right;">546</td>
-<td style="text-align: right;">547</td>
-<td style="text-align: right;">547</td>
-<td style="text-align: right;"><span class="fragment">546</span></td>
-<td style="text-align: right;"><span class="fragment">2740 − 546 = <strong>2194</strong></span></td>
+<td style="text-align: right;">112</td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;"><span class="fragment">112</span></td>
+<td style="text-align: right;"><span class="fragment">570 − 112 = <strong>458</strong></span></td>
 </tr>
 </tbody>
 </table>
@@ -974,11 +974,11 @@ A_{rc} \;=\; \sum_{n:\ \text{rows}[n]=r,\ \text{cols}[n]=c} \text{values}[n]
 </div>
 <div class="fragment">
 <ul>
-<li>rows per tree: <span class="math inline">\(n_t - L_t - 1 = 1094-547-1 = 546\)</span></li>
+<li>rows per tree: <span class="math inline">\(n_t - L_t - 1 = 226-113-1 = 112\)</span></li>
 </ul>
 </div>
 <div class="fragment">
-<p><span class="math display">\[\sum = 4\cdot546 = 2184\]</span> <span class="math display">\[4378 - 2184 = \mathbf{2194}\ \text{still needed}\]</span></p>
+<p><span class="math display">\[\sum = 4\cdot112 = 448\]</span> <span class="math display">\[906 - 448 = \mathbf{458}\ \text{still needed}\]</span></p>
 </div>
 </div>
 </div></div>
@@ -1009,31 +1009,31 @@ p_{\ell_{t,1}} - p_{\ell_{t,m}} = 0 \qquad m = 2,\dots,L_t
 <td style="text-align: left;">(after Counting 2)</td>
 <td style="text-align: right;"></td>
 <td style="text-align: right;"></td>
-<td style="text-align: right;">2194</td>
+<td style="text-align: right;">458</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">A</td>
-<td style="text-align: right;">547</td>
-<td style="text-align: right;"><span class="fragment">546</span></td>
-<td style="text-align: right;"><span class="fragment">2194 − 546 = <strong>1648</strong></span></td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;"><span class="fragment">112</span></td>
+<td style="text-align: right;"><span class="fragment">458 − 112 = <strong>346</strong></span></td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">P</td>
-<td style="text-align: right;">547</td>
-<td style="text-align: right;"><span class="fragment">546</span></td>
-<td style="text-align: right;"><span class="fragment">1648 − 546 = <strong>1102</strong></span></td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;"><span class="fragment">112</span></td>
+<td style="text-align: right;"><span class="fragment">346 − 112 = <strong>234</strong></span></td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">V</td>
-<td style="text-align: right;">547</td>
-<td style="text-align: right;"><span class="fragment">546</span></td>
-<td style="text-align: right;"><span class="fragment">1102 − 546 = <strong>556</strong></span></td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;"><span class="fragment">112</span></td>
+<td style="text-align: right;"><span class="fragment">234 − 112 = <strong>122</strong></span></td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">B</td>
-<td style="text-align: right;">547</td>
-<td style="text-align: right;"><span class="fragment">546</span></td>
-<td style="text-align: right;"><span class="fragment">556 − 546 = <strong>10</strong></span></td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;"><span class="fragment">112</span></td>
+<td style="text-align: right;"><span class="fragment">122 − 112 = <strong>10</strong></span></td>
 </tr>
 </tbody>
 </table>
@@ -1042,12 +1042,12 @@ p_{\ell_{t,1}} - p_{\ell_{t,m}} = 0 \qquad m = 2,\dots,L_t
 <div class="text-06">
 <div class="fragment">
 <ul>
-<li><span class="math inline">\(\sum_t (L_t - 1) = 4\cdot546 = 2184\)</span> rows, right side <span class="math inline">\(0\)</span></li>
+<li><span class="math inline">\(\sum_t (L_t - 1) = 4\cdot112 = 448\)</span> rows, right side <span class="math inline">\(0\)</span></li>
 </ul>
 </div>
 <div class="fragment">
 <ul>
-<li>one common value for all trees would give <span class="math inline">\(4\cdot547-1 = 2187\)</span> rows (3 more)</li>
+<li>one common value for all trees would give <span class="math inline">\(4\cdot113-1 = 451\)</span> rows (3 more)</li>
 </ul>
 </div>
 <div class="fragment">
@@ -1152,6 +1152,279 @@ p_{\ell_{t,1}} - p_{\ell_{t,m}} = 0 \qquad m = 2,\dots,L_t
 </div>
 </div>
 </section>
+<section id="result-quad-100" class="slide level2">
+<h2>Result: <code>Rectangle_quad_100</code></h2>
+<div class="columns">
+<div class="column" style="width:55%;">
+<div class="text-06">
+<p>Assembled matrix (<code>reports/pressure_matrix_Rectangle_quad_100.html</code>, after removing empty rows / columns):</p>
+<table class="caption-top">
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">equations (rows)</td>
+<td style="text-align: right;"><strong>903</strong></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">unknowns (columns)</td>
+<td style="text-align: right;"><strong>906</strong> = 4 · 226 pressures + <span class="math inline">\(Q_A\)</span>, <span class="math inline">\(Q_P\)</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">missing rows</td>
+<td style="text-align: right;"><strong>3</strong> — exactly as counted</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">non-zero entries</td>
+<td style="text-align: right;">2 707 (≈ 0.33 % of <span class="math inline">\(903 \cdot 906\)</span>)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">non-zero diagonal entries</td>
+<td style="text-align: right;">5 of 903</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>not square → <strong>not solved</strong> (<code>sol = nothing</code>), the count on the previous slides is confirmed by the code</li>
+<li>the zero diagonal is only a matter of the row / column order (rows = edges, columns = nodes); a sparse LU pivots, so it is not a problem in itself</li>
+</ul>
+</div>
+</div><div class="column" style="width:45%;">
+<div class="text-06">
+<p><strong>Rows by type</strong></p>
+<table class="caption-top">
+<thead>
+<tr class="header">
+<th style="text-align: left;">type</th>
+<th style="text-align: right;">rows</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">inner edges <span class="math inline">\(c(p_i-p_j)\)</span></td>
+<td style="text-align: right;"><span class="math inline">\(4 \cdot 112 = 448\)</span></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">leaf pressure per tree</td>
+<td style="text-align: right;"><span class="math inline">\(4 \cdot 112 = 448\)</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(Q_t\)</span> rows</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">outflow balance</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">pressure drops (spanning)</td>
+<td style="text-align: right;">3</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">absolute pressure <span class="math inline">\(p^A_1\)</span></td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>total</strong></td>
+<td style="text-align: right;"><strong>903</strong></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div></div>
+<div class="small center muted">
+<p>open the report in a browser: click a row / column label to highlight it, <code>Esc</code> clears</p>
+</div>
+</section>
+<section id="matlab-comparison" class="slide level2">
+<h2>Comparison: MATLAB hydraulic network model</h2>
+<div class="text-06">
+<p><code>liver_hydraulic_network_model.m</code> (Tithof et al.&nbsp;2023): same physics (Poiseuille + Kirchhoff), but <strong>one connected network</strong> HA + PV → sinusoids → HV</p>
+<table class="caption-top">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: left;"><strong>ours</strong> (<code>pressure.jl</code>)</th>
+<th style="text-align: left;"><strong>MATLAB</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">conductance</td>
+<td style="text-align: left;"><span class="math inline">\(c = \pi d^4 / (128\,\mu\, l)\)</span>, Pa, L/s</td>
+<td style="text-align: left;">same, × <code>cf</code> → mmHg, mL/min (better scaled)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">network</td>
+<td style="text-align: left;">4 separate trees A, P, V, B</td>
+<td style="text-align: left;">one graph: HA, PV, sinusoids, HV, vena cava</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">conservation rows</td>
+<td style="text-align: left;">one row per <strong>inner edge</strong> (at its shared node)</td>
+<td style="text-align: left;">one row per <strong>node</strong>: weighted graph Laplacian</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">unknowns</td>
+<td style="text-align: left;">node pressures + <span class="math inline">\(Q_A, Q_P\)</span></td>
+<td style="text-align: left;">node pressures + <span class="math inline">\(Q_{HA}, Q_{PV}\)</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">root edge</td>
+<td style="text-align: left;">node <span class="math inline">\(0\)</span> has no column, <span class="math inline">\(c_{k_0}\)</span> not used</td>
+<td style="text-align: left;">inlet / outlet are real nodes, <span class="math inline">\(c\)</span> of the root edge is used</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">inflow</td>
+<td style="text-align: left;"><span class="math inline">\(Q_t\)</span> = flow into the successors of the root</td>
+<td style="text-align: left;"><span class="math inline">\(Q_t\)</span> = source term in the KCL row of the inlet node</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">outflow balance</td>
+<td style="text-align: left;">explicit row, <span class="math inline">\(\sum_\text{out} - \sum Q_t = 0\)</span></td>
+<td style="text-align: left;">KCL at outlet, then <strong>dropped</strong> (redundant: graph connected)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">pressure drops</td>
+<td style="text-align: left;"><span class="math inline">\(n_\text{in} + n_\text{out} - 1 = 3\)</span> rows</td>
+<td style="text-align: left;"><span class="math inline">\(p_{in} - p_{out} = \Delta P\)</span>: 2 rows (1 outlet)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">reference pressure</td>
+<td style="text-align: left;"><span class="math inline">\(p^A_1 = 80\)</span> mmHg</td>
+<td style="text-align: left;">outlet <strong>grounded</strong>: <span class="math inline">\(p_{out} = 0\)</span> (row + column removed)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">leaves</td>
+<td style="text-align: left;">equal pressure per tree, <span class="math inline">\(L_t - 1\)</span> rows</td>
+<td style="text-align: left;">HA, PV share terminal nodes; <strong>sinusoid edges</strong> to HV → normal KCL</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">square?</td>
+<td style="text-align: left;"><strong>3 rows missing</strong></td>
+<td style="text-align: left;">yes: <span class="math inline">\(n + 1\)</span> rows, <span class="math inline">\(n + 1\)</span> unknowns</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="small center muted">
+<p>both prescribe the boundary <strong>pressures</strong> and solve for the inflows <span class="math inline">\(Q\)</span> — the difference is the leaves: coupling edges between the trees close the system</p>
+<p>Tithof J, Pruett TL, Rao JS. 2023 Lumped parameter liver simulation to predict acute haemodynamic alterations following partial resections. <em>J. R. Soc. Interface</em> <strong>20</strong>: 20230444. <a href="https://doi.org/10.1098/rsif.2023.0444">doi:10.1098/rsif.2023.0444</a></p>
+</div>
+</section>
+<section id="result-trio-10" class="slide level2">
+<h2>Result: <code>Rectangle_trio_10</code></h2>
+<div class="columns">
+<div class="column" style="width:50%;">
+<div class="text-06">
+<p>The MATLAB setting: inflow <strong>A</strong> (HA), <strong>P</strong> (PV), outflow <strong>V</strong> (HV) — no B</p>
+<table class="caption-top">
+<thead>
+<tr class="header">
+<th style="text-align: left;">tree</th>
+<th style="text-align: right;">nodes</th>
+<th style="text-align: right;">leaves</th>
+<th style="text-align: right;">edges</th>
+<th style="text-align: right;">group 1</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">A</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">39</td>
+<td style="text-align: right;">12</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">P</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">39</td>
+<td style="text-align: right;">12</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">V</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">39</td>
+<td style="text-align: right;">12</td>
+</tr>
+</tbody>
+</table>
+<p><code>reports/pressure_matrix_Rectangle_trio_10.html</code>:</p>
+<table class="caption-top">
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">unknowns</td>
+<td style="text-align: right;"><strong>80</strong> = 3 · 26 + <span class="math inline">\(Q_A\)</span>, <span class="math inline">\(Q_P\)</span></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">equations</td>
+<td style="text-align: right;"><strong>78</strong></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">missing rows</td>
+<td style="text-align: right;"><strong>2</strong></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">non-zero entries</td>
+<td style="text-align: right;">231</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div><div class="column" style="width:50%;">
+<div class="text-06">
+<p><strong>Rows by type</strong></p>
+<table class="caption-top">
+<thead>
+<tr class="header">
+<th style="text-align: left;">type</th>
+<th style="text-align: right;">rows</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">inner edges <span class="math inline">\(c(p_i-p_j)\)</span></td>
+<td style="text-align: right;"><span class="math inline">\(3 \cdot 12 = 36\)</span></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">leaf pressure per tree</td>
+<td style="text-align: right;"><span class="math inline">\(3 \cdot 12 = 36\)</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(Q_t\)</span> rows</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">outflow balance</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">pressure drops (A–V, P–V)</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">absolute pressure <span class="math inline">\(p^A_1\)</span></td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>total</strong></td>
+<td style="text-align: right;"><strong>78</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Missing rows = number of trees − 1:</strong> trio 3 − 1 = <strong>2</strong>, quad 4 − 1 = <strong>3</strong></p>
+</div>
+</div></div>
+<div class="small center muted">
+<p>each tree has its own leaf pressure → one free value per tree, one of them fixed by the boundary rows. MATLAB has no such gap: its sinusoid edges couple the HA/PV leaves to HV, so the leaf pressures follow from normal KCL rows.</p>
+</div>
+</section>
 <section>
 <section id="challenges" class="title-slide slide level1 center" data-background-color="#2b6cb0">
 <h1>Challenges</h1>
@@ -1194,7 +1467,7 @@ p_{\ell_{t,1}} - p_{\ell_{t,m}} = 0 \qquad m = 2,\dots,L_t
 <li>conductances, inner-edge rows for inflow and outflow trees (one function, sign <span class="math inline">\(\sigma\)</span>)</li>
 <li>boundary rows: <span class="math inline">\(Q_t\)</span> per inflow tree, one outflow balance, pressure drops per (in, out) pair, absolute pressure, leaf pressure per tree</li>
 <li>assembly in COO form, one <code>sparse</code> call; HTML report of the symbolic matrix with row/column highlighting</li>
-<li>compact numbering of rows / columns; <code>Rectangle_quad_500</code> has 4378 unknowns</li>
+<li>compact numbering of rows / columns; <code>Rectangle_quad_100</code>: 903 equations × 906 unknowns (3 rows missing)</li>
 <li><code>node_pressures</code>, <code>edge_pressure_drops</code>, <code>tree_pressure_results</code>: pressure per node, drop per edge, aligned with <code>nodes_ids</code> / <code>all_edges</code></li>
 </ul>
 <p><strong>Next</strong></p>

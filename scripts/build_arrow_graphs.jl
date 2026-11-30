@@ -1,7 +1,10 @@
 using VascularTrees
 using VascularTrees.TreesProcessing:
     process_julia_graph,
-    process_terminal_nodes
+    process_terminal_nodes,
+    calculate_pressure_distribution, 
+    write_pressure_report, 
+    save_pressure_results
 
 # Definitions of the available tree configurations (inflow / outflow trees)
 const trees::TreeDefinitions = TreeDefinitions()
@@ -37,8 +40,9 @@ function main(;
     # === Graph options ===
     # options for graph, i.e., number of nodes and type of tree
     t_options = TreeOptions(
-        n_nodes = [500],  #10, 100, 1000, 10000, 100000, 1000000, 10000000
+        n_nodes = [10, 100],  #10, 100, 1000, 10000, 100000, 1000000, 10000000
         tree_configurations = [
+            "Rectangle_trio",
             "Rectangle_quad",
         ],
     ),
@@ -65,6 +69,10 @@ function main(;
             @info "Working on $(tree_info.graph_id)"
             # load (.lg and .csv), process and save (as .arrow) each graph (vascular tree)
             process_julia_graph(tree_info)
+            result = calculate_pressure_distribution(tree_info; html_report = true)
+            @show result.sol.retcode
+            write_pressure_report(tree_info, result)
+            save_pressure_results(tree_info, result)
             # load (.arrow) every graph that this tree includes, collect info that we
             # need for the correct ODEs for the terminal part that connects all the parts of this tree
             # together and save it in one file (as .arrow)
