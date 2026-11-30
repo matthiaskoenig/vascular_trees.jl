@@ -13,8 +13,9 @@ module Definitions
         ODE_groups, 
         VascularTreeParameters,
         TerminalParameters,
-        VoxelGrid,
-        TreePressures
+        TreePressures,
+        PressureDistribution,
+        PeakValueGaussian
 
     using Parameters
 
@@ -184,9 +185,14 @@ module Definitions
         terminal_difference::Array{T, 2} = zeros(1, terminal_matrix_size[2])
     end
 
-    struct VoxelGrid
-        origin::NTuple{3,Float64}
-        h::Float64
-        dims::NTuple{3,Int}
+    abstract type PressureDistribution end
+
+    @with_kw struct PeakValueGaussian{T<:AbstractFloat} <: PressureDistribution
+        id::Symbol = :gaussian
+        peak_value::T
+        min_value::T = zero(peak_value)    # value far from the peak (the Gaussian goes from peak_value to min_value)
+        spread::T
+        peak_position::Symbol = :center
+        @assert min_value <= peak_value "min_value must be <= peak_value"
     end
 end

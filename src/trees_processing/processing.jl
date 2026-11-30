@@ -15,19 +15,23 @@ Step 1 must run before step 2.
 module TreesProcessing
 
     export process_julia_graph,
-        process_terminal_nodes
+        process_terminal_nodes,
+        create_pressure_distribution
 
     using DataFrames,
         Parameters,
         Arrow,
         ProgressMeter,
         CSV,
-        SparseArrays
+        SparseArrays,
+        GeoIO,
+        Meshes,
+        Unitful,
+        GeoTables
 
     using ..Definitions:
         FlowDirections,
         ODE_groups,
-        VoxelGrid,
         TreeStructure,
         TreePressures
 
@@ -50,6 +54,7 @@ module TreesProcessing
 
     include("read_tree_files.jl")
     include("trees/edge_labeling.jl")
+    include("trees/pressure/define_pressure_distribution.jl")
     include("trees/pressure/pressure_solving.jl")
     include("trees/individual_trees.jl")
     include("terminal_nodes/terminal_nodes.jl")
