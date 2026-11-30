@@ -1,17 +1,16 @@
 """
-    get_synchronization_indices(graph_id, species_ODE_groups, perm)
+    get_synchronization_indices(graph_id, species_ODE_groups)
 
 Indices of the species of the tree `graph_id` that connect it with the terminal part:
 preterminal species for inflow trees, terminal species for outflow trees.
 `species_ODE_groups` holds the ODE group of every species of the tree.
 
-`perm` is the row of `TerminalParameters.synch_indices` that belongs to this tree. The indices
-are reordered with it, so that element k is the species connected to terminal k (column k of
-the terminal block).
+The indices are in table order: element k is the species connected to terminal k (column k of
+the terminal block), the same order as in `T.arrow` (see `prepare_tnodes_info`).
 """
-function get_synchronization_indices(graph_id, species_ODE_groups, perm)
+function get_synchronization_indices(graph_id, species_ODE_groups)
     group = graph_id in flow_direction.inflow_trees ? groups.preterminal : groups.terminal
-    return get_indices(species_ODE_groups, [group])[perm]
+    return get_indices(species_ODE_groups, [group])
 end
 
 

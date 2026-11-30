@@ -7,8 +7,8 @@ Data flow:
    generator files are read (read_tree_files.jl), special edges are labeled and created
    (edge_labeling.jl), and `<GRAPH_DIR>/graphs/<tree>.arrow` is saved.
 2. `process_terminal_nodes` (terminal_nodes.jl): the `.arrow` tables of all trees are loaded,
-   the terminal nodes of the different trees are matched (closest_nodes.jl), and
-   `<GRAPH_DIR>/graphs/T.arrow` is saved.
+   the terminal node information is collected (terminal k = k-th preterminal edge of every
+   tree), and `<GRAPH_DIR>/graphs/T.arrow` is saved.
 
 Step 1 must run before step 2.
 """
@@ -22,23 +22,7 @@ module TreesProcessing
         Arrow,
         ProgressMeter,
         CSV,
-        NearestNeighbors,
-        StaticArrays,
-        Statistics,
-        Hungarian,
-        Combinatorics,
-        FileIO,
-        GeometryBasics,
-        LinearAlgebra,
-        SparseArrays,
-        LinearSolve,
-        PrettyTables
-
-
-    using ..Options:
-        MatchingOptions,
-        HungarianAssignment,
-        AuctionAssignment
+        SparseArrays
 
     using ..Definitions:
         FlowDirections,
@@ -66,13 +50,7 @@ module TreesProcessing
 
     include("read_tree_files.jl")
     include("trees/edge_labeling.jl")
-    include("trees/pressure.jl")
+    include("trees/pressure/pressure_solving.jl")
     include("trees/individual_trees.jl")
-    include("terminal_nodes/alterating_algorithms/hungarian.jl")
-    include("terminal_nodes/alterating_algorithms/auction.jl")
-    include("terminal_nodes/colorful_partition/mesh_partition.jl")
-    include("terminal_nodes/colorful_partition/node_to_voxel_connection.jl")
-    include("terminal_nodes/partition.jl")
-    include("terminal_nodes/closest_nodes.jl")
     include("terminal_nodes/terminal_nodes.jl")
 end

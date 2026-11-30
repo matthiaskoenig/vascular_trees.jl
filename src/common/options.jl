@@ -3,17 +3,13 @@
 
 Option structs set by the user in the run scripts (run_simulations.jl,
 build_arrow_graphs.jl, create_vtk.jl): which trees to use, how to simulate,
-which ODE solver to use, whether to benchmark and how to match the terminal nodes.
+which ODE solver to use and whether to benchmark.
 """
 module Options
     export TreeOptions, 
         SimulationOptions, 
         BenchmarkOptions, 
-        SolverOptions,
-        MatchingOptions,
-        AssignmentAlgorithm,
-        HungarianAssignment,
-        AuctionAssignment
+        SolverOptions
 
     using Parameters
     using SciMLBase
@@ -121,79 +117,5 @@ module Options
     # whether the solver is a Sundials algorithm with the sparse KLU linear solver
     uses_klu(::Sundials.SundialsODEAlgorithm{M, L}) where {M, L} = L == :KLU
     uses_klu(::SciMLBase.AbstractODEAlgorithm) = false
-
-    """
-        AssignmentAlgorithm
-
-    Algorithm that gives the nodes of one tree to the groups in the alternating step of
-    `find_closest_nodes!`: [`HungarianAssignment`](@ref) or [`AuctionAssignment`](@ref).
-    """
-    abstract type AssignmentAlgorithm end
-
-    """
-        HungarianAssignment()
-
-    Exact solve with the Hungarian algorithm on the dense `n * n` cost matrix
-    (memory O(n²), time O(n³) per tree). Only usable for small trees.
-    """
-    struct HungarianAssignment <: AssignmentAlgorithm end
-
-    """
-        AuctionAssignment(; k_start = 4, k_min = 2, k_max = 64, auction_tol = 1e-6, θ = 5.0,
-                           bids_per_entry = 100)
-
-    Approximate solve with the auction algorithm (with ε-scaling) on a sparse problem: every group
-    can only get one of its `k` nodes closest to its centroid or its current node. `k` is adapted
-    per tree and per group: it is doubled if a group gets its farthest candidate (its list was
-    probably too short) or if the auction needs too many bids, and halved if a group gets one of
-    its `k ÷ 4` closest nodes.
-
-    # Fields
-    - `k_start`: first number of candidates per group.
-    - `k_min`, `k_max`: limits of `k`; `k_min >= 2`, the auction needs a second-best candidate.
-    - `auction_tol`: the error of one solve is at most `auction_tol` * the current total cost
-    (final ε = `auction_tol` * cost / n).
-    - `θ`: ε-scaling, the first ε is the largest candidate cost / `θ`, then ε is divided by `θ`
-    after every phase; `θ > 1`.
-    - `bids_per_entry`: bid budget of one solve = `bids_per_entry` * number of candidates of all
-    groups; if it is used up, `k` is doubled for all groups of the tree.
-    """
-    @with_kw struct AuctionAssignment <: AssignmentAlgorithm
-        k_start::Int = 4
-        k_min::Int = 2
-        k_max::Int = 64
-        auction_tol::Float64 = 1e-6
-        θ::Float64 = 5.0
-        bids_per_entry::Int = 100
-        @assert 2 <= k_min <= k_start <= k_max "must be 2 <= k_min <= k_start <= k_max"
-        @assert auction_tol > 0 "auction_tol must be > 0"
-        @assert θ > 1 "θ must be > 1"
-        @assert bids_per_entry >= 1 "bids_per_entry must be >= 1"
-    end
-
-    """
-        MatchingOptions(; k_greedy = 3, max_iter = 10, tol = 1e-8,
-                         algorithm = HungarianAssignment(), compute_bound = false)
-
-    How the closest terminal nodes of the trees are matched (`find_closest_nodes!`).
-
-    # Fields
-    - `k_greedy`: number of neighbours checked in the greedy step.
-    - `max_iter`: maximal number of rounds of the alternating step.
-    - `tol`: the alternating step stops when the total cost improves by less than `tol` (relative).
-    - `algorithm`: [`AssignmentAlgorithm`](@ref) used in the alternating step.
-    - `compute_bound`: also compute the lower bound of the cost and log the possible improvement;
-    slow (m(m - 1)/2 dense Hungarian runs).
-    """
-    @with_kw struct MatchingOptions{A<:AssignmentAlgorithm}
-        k_greedy::Int = 3
-        max_iter::Int = 10
-        tol::Float64 = 1e-8
-        algorithm::A = HungarianAssignment()
-        compute_bound::Bool = false
-        @assert k_greedy >= 1 "k_greedy must be >= 1"
-        @assert max_iter >= 1 "max_iter must be >= 1"
-        @assert tol >= 0 "tol must be >= 0"
-    end
 
 end

@@ -38,15 +38,14 @@ function run_simulations(
     # jf_terminal!): the analytic-Jacobian callback of Sundials.jl only supports vectors
     u0_terminal = vec(get_initial_values(p_terminal.flow_values))
 
-    for (tree_row, tree) in enumerate(trees)
+    for tree in trees
         # 1. parameters of the tree
         p_tree = get_ODE_parameters(tree_info, tree, flow_scaling_factor)
         insert!(p, tree, p_tree)
-        # 2. initial values and indices of the species that connect trees and terminal nodes;
-        #    row tree_row of synch_indices belongs to this tree (order of tree_info.vascular_trees)
+        # 2. initial values and indices of the species that connect trees and terminal nodes
         insert!(u0, tree, get_initial_values(p_tree.ODE_groups))
         insert!(synch_idxs, tree,
-            get_synchronization_indices(tree, p_tree.ODE_groups, view(p_terminal.synch_indices, tree_row, :)))
+            get_synchronization_indices(tree, p_tree.ODE_groups))
     end
 
     # 3. preallocated solutions, one column per (possibly) stored time point; the disk space
