@@ -19,6 +19,7 @@ the highest-index node to the lowest. Direction reversal is handled downstream.
 
 const MM3_PER_L = 1e6
 const S_PER_MIN = 60
+const PA_PER_MMHG = 133.322
 
 """
     read_edges(GRAPH_PATH, EDGES_PATH) -> DataFrame
@@ -71,16 +72,20 @@ end
 Read per-edge physical attributes from CSV, rename columns to short canonical names,
 and convert units to SI-adjacent values used throughout the pipeline:
 
-| Original column            | Renamed to      | Unit conversion              |
-|:---------------------------|:----------------|:-----------------------------|
-| `edge_idx`                 | `target_id`     | —                            |
-| `leaf_count`               | `leaf`          | —                            |
-| `radius_in_mm`             | `radius`        | mm (unchanged)               |
-| `flow_in_mm3_per_s`        | `flows`         | mm³/s → L/min                |
-| `length_in_mm`             | `length`        | mm (unchanged)               |
-| `pressure_drop_in_kg_per_mm_s2` | `pressure_drop` | kg/(mm·s²) (unchanged)  |
+| Original column                 | Renamed to        | Unit conversion         |
+|:--------------------------------|:------------------|:------------------------|
+| `edge_idx`                      | `target_id`       | —                       |
+| `leaf_count`                    | `leaf`            | —                       |
+| `radius_in_mm`                  | `radius_mm`       | mm (unchanged)          |
+| `flow_in_mm3_per_s`             | `flows_L_per_min` | mm³/s → L/min           |
+| `length_in_mm`                  | `length_mm`       | mm (unchanged)          |
+| `pressure_drop_in_kg_per_mm_s2` | `pressure_drop`   | kg/(mm·s²) (unchanged)  |
 
-A new column `volumes` (in L) is computed as `π · radius² · length / 10⁶`.
+New columns:
+- `volumes_L`: `π · radius² · length / 10⁶` [L];
+- `conductances_L_per_mmHg_min`: Poiseuille conductance `π d⁴ / (128 μ l)` (see
+  `compute_hydraulic_conductance`), mm³/(Pa·s) → L/(mmHg·min), so that
+  `flow [L/min] = conductance · Δp [mmHg]`.
 
 # Arguments
 - `EDGES_PATH`: path to the CSV file with edge attributes.
@@ -104,15 +109,17 @@ function read_edge_attributes(EDGES_PATH::String)::DataFrame
         Dict(
             :edge_idx => :target_id,
             :leaf_count => :leaf,
-            :radius_in_mm => :radius,
-            :flow_in_mm3_per_s => :flows,
-            :length_in_mm => :length,
+            :radius_in_mm => :radius_mm,
+            :flow_in_mm3_per_s => :flows_L_per_min,
+            :length_in_mm => :length_mm,
             :pressure_drop_in_kg_per_mm_s2 => :pressure_drop
         )
     )
-    edges_attrib_df.flows  .= edges_attrib_df.flows .* (S_PER_MIN / MM3_PER_L) # mm³/s → L/min
-    edges_attrib_df.volumes .= π .* edges_attrib_df.radius .^ 2 .* edges_attrib_df.length ./ MM3_PER_L  # mm³ → L
-    edges_attrib_df.conductances .=  compute_hydraulic_conductance.(edges_attrib_df.radius .* 2, edges_attrib_df.length) ./ MM3_PER_L # mm³ / (Pa·s) -> L / (Pa·s)
+    edges_attrib_df.flows_L_per_min .= edges_attrib_df.flows_L_per_min .* (S_PER_MIN / MM3_PER_L) # mm³/s → L/min
+    edges_attrib_df.volumes_L = π .* edges_attrib_df.radius_mm .^ 2 .* edges_attrib_df.length_mm ./ MM3_PER_L  # mm³ → L
+    edges_attrib_df.conductances_L_per_mmHg_min =
+        compute_hydraulic_conductance.(2 .* edges_attrib_df.radius_mm, edges_attrib_df.length_mm) .*
+        (PA_PER_MMHG * S_PER_MIN / MM3_PER_L) # mm³/(Pa·s) → L/(mmHg·min)
     return edges_attrib_df
 end
 

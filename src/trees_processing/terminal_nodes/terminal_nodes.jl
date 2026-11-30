@@ -68,7 +68,7 @@ function collect_graphs_information!(graphs::Dict{String,DataFrame}, tree_info)
                 :all_edges,
                 :terminal_edges,
                 :preterminal_edges,
-                :flows,
+                :flows_L_per_min,
                 :species_ids,
                 :flow_ids,
                 :ODE_groups,
@@ -141,7 +141,7 @@ function prepare_tnodes_info(
             leaf_node_index = 2
             # each inflow tree gets its own row with flows, flow ids and species ids
             flow_values[k_inflow, :] .=
-                selection_from_df(graph, (preterminal, :flows))
+                selection_from_df(graph, (preterminal, :flows_L_per_min))
             flow_ids[k_inflow, :] .= selection_from_df(
                 graph,
                 (preterminal, :flow_ids),
@@ -154,7 +154,7 @@ function prepare_tnodes_info(
         else
             # outflow edges were reversed, so their leaf is the source node
             leaf_node_index = 1
-            flow_values[1, :] .+= selection_from_df(graph, (preterminal, :flows))
+            flow_values[1, :] .+= selection_from_df(graph, (preterminal, :flows_L_per_min))
         end
 
         tree_name = tree_id #graph[1, :vascular_tree_id]
@@ -249,11 +249,11 @@ one row per terminal, every column has one concrete type (no `Any`).
 | `affiliation_1`, …             | `String`            | tree id of each `coordinates_*` (`""` if not found)   |
 | `flow_id_1`                    | `String`            | `"Outflow"`                                           |
 | `flow_id_2`, …                 | `String`            | flow id of the terminal in each inflow tree           |
-| `flow_value_1`                 | `Float64`           | sum of the flows of all outflow trees                 |
-| `flow_value_2`, …              | `Float64`           | flow of the terminal in each inflow tree              |
-| `volume`                       | `Float64`           | terminal volume, `volume_geometry / n_terminals`      |
+| `flow_value_L_per_min_1`       | `Float64`           | sum of the flows of all outflow trees [L/min]         |
+| `flow_value_L_per_min_2`, …    | `Float64`           | flow of the terminal in each inflow tree [L/min]      |
+| `volume_L`                     | `Float64`           | terminal volume, `volume_geometry / n_terminals` [L]  |
 
-The index in `species_id_*`, `flow_id_*` and `flow_value_*` runs over inflow trees (after the
+The index in `species_id_*`, `flow_id_*` and `flow_value_L_per_min_*` runs over inflow trees (after the
 first column), in `coordinates_*` and `affiliation_*` over all trees, in the order of
 `tree_info.vascular_trees`.
 
@@ -267,7 +267,7 @@ function assemble_tnodes_table(species_ids, species_coordinates, species_affilia
         block_to_df(species_coordinates, "coordinates"), # one column per tree
         block_to_df(species_affiliations, "affiliation"),
         block_to_df(flow_ids, "flow_id"),                # flow_id_1 = "Outflow"
-        block_to_df(flow_values, "flow_value"),          # flow_value_1 = summed outflow
-        DataFrame(volume = fill(volume_geometry / n_terminals, n_terminals))
+        block_to_df(flow_values, "flow_value_L_per_min"), # flow_value_L_per_min_1 = summed outflow
+        DataFrame(volume_L = fill(volume_geometry / n_terminals, n_terminals))
     )
 end

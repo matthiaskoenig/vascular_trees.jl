@@ -9,8 +9,8 @@ graph_df = DataFrame(
     nodes_coordinates = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), missing],
     all_edges = [(0, 1), (1, 2), (1, 3), (2, 2)],
     species_ids = ["X_0_1", "X_1_2", "X_1_3", "X_2_2"],
-    flows = [3.0, 2.0, 1.0, 2.0],
-    volumes = [0.1, 0.2, 0.3, 0.4],
+    flows_L_per_min = [3.0, 2.0, 1.0, 2.0],
+    volumes_L = [0.1, 0.2, 0.3, 0.4],
 )
 
 # rows in a different order than the edges, including the marginal edge (not written)

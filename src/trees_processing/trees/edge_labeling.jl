@@ -99,11 +99,11 @@ end
 
 Append the marginal edge `(0, root)`, which feeds the input into the tree. Node `0` is
 a virtual node outside the tree. All physical attributes of the edge are zero, except
-`:volumes`, which is copied from the start edge. Its `:species_ids` is `"Marginal"`.
+`:volumes_L`, which is copied from the start edge. Its `:species_ids` is `"Marginal"`.
 
 The row is pushed by position, so its values must stay in this column order:
-`source_id, target_id, leaf, radius, flows, length, pressure_drop, volumes,
-species_ids, flow_ids, volume_ids, preterminal, start, terminal`.
+`source_id, target_id, leaf, radius_mm, flows_L_per_min, length_mm, pressure_drop, volumes_L,
+conductances_L_per_mmHg_min, species_ids, flow_ids, volume_ids, preterminal, start, terminal`.
 If columns are added, removed or reordered, this function must be updated too.
 """
 function create_marginal_edge!(graph_structure::DataFrame)
@@ -119,7 +119,7 @@ function create_marginal_edge!(graph_structure::DataFrame)
             0.0,
             0.0,
             0.0,
-            graph_structure[graph_structure.start.==true, :volumes][1],
+            graph_structure[graph_structure.start.==true, :volumes_L][1],
             0.0,
             "Marginal",
             "",
@@ -141,7 +141,8 @@ Each terminal edge `k` (numbered from 1) gets:
 - the ids `T_k` (species), `QT_k` (flow) and `VT_k` (volume);
 - a volume of `volume_geometry / n_terminals`, so the terminal compartments share the
   total terminal volume equally;
-- zero for `:leaf`, `:radius`, `:flows`, `:length` and `:pressure_drop`;
+- zero for `:leaf`, `:radius_mm`, `:flows_L_per_min`, `:length_mm`, `:pressure_drop` and
+  `:conductances_L_per_mmHg_min`;
 - `:terminal = true`, `:preterminal = :start = false`.
 """
 function collect_terminal_edge_attributes(terminal_node_ids::SubArray)::DataFrame
@@ -157,8 +158,8 @@ function collect_terminal_edge_attributes(terminal_node_ids::SubArray)::DataFram
         :source_id => terminal_node_ids,
         :target_id => terminal_node_ids,
         :leaf .=> 0,
-        ([:radius, :flows, :length, :pressure_drop, :conductances] .=> 0.0)...,
-        :volumes .=> volume_terminal,
+        ([:radius_mm, :flows_L_per_min, :length_mm, :pressure_drop, :conductances_L_per_mmHg_min] .=> 0.0)...,
+        :volumes_L .=> volume_terminal,
         :species_ids => species_ids,
         :flow_ids => flow_ids,
         :volume_ids => volume_ids,

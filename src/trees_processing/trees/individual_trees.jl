@@ -78,7 +78,8 @@ Read the graph files of one tree.
 
 # Returns
 - `edges_df`: one row per edge; `source_id`, `target_id` joined with the edge
-  attributes (`leaf`, `radius`, `flows` [L/min], `length`, `pressure_drop`, `volumes` [L]).
+  attributes (`leaf`, `radius_mm`, `flows_L_per_min`, `length_mm`, `pressure_drop`, `volumes_L`,
+  `conductances_L_per_mmHg_min`).
 - `nodes_df`: one row per node; `ids`, `x`, `y`, `z`.
 
 See `read_edges` / `read_nodes` in read_tree_files.jl for renaming and unit conversion.
@@ -132,7 +133,8 @@ columns of equal length, so columns that are shorter are padded with `missing`.
 
 # Columns - one value per edge
 - `all_edges`: `(source_id, target_id)`; outflow trees are already reversed.
-- `flows`, `volumes`: flow [L/min] and volume [L] of the edge.
+- `flows_L_per_min`, `volumes_L`, `conductances_L_per_mmHg_min`: flow, volume and hydraulic
+  conductance of the edge (unit in the name).
 - `species_ids`, `flow_ids`, `volume_ids`: names of the edge's variables.
 - `ODE_groups`: see `ODE_groups` in definitions.jl.
 - `predecessors`, `susuccessors`: row indices of predecessor / successor edges.
@@ -162,9 +164,10 @@ function build_arrow_df(
         terminal_edges = get_extended_vector(graph_info.terminal_edges, df_length),
         start_edge = get_extended_vector(graph_info.start_edge, df_length),
         preterminal_edges = get_extended_vector(graph_info.preterminal_edges, df_length),
-        flows = edges_df.flows,
-        volumes = edges_df.volumes,
-        conductances = edges_df.conductances,
+        radius_mm = edges_df.radius_mm,
+        flows_L_per_min = edges_df.flows_L_per_min,
+        volumes_L = edges_df.volumes_L,
+        conductances_L_per_mmHg_min = edges_df.conductances_L_per_mmHg_min,
         species_ids = edges_df.species_ids,
         flow_ids = edges_df.flow_ids,
         volume_ids = edges_df.volume_ids,

@@ -83,7 +83,7 @@ module Visualization
 
     # Arguments
     - `graph_df`: the `.arrow` table of the tree (`nodes_ids`, `nodes_coordinates`, `all_edges`,
-      `species_ids`, `flows`, `volumes`).
+      `species_ids`, `flows_L_per_min`, `volumes_L`).
     - `simulations_df`: the simulation table of the tree (`species_ids`, then `t_<time>` columns).
     - `VTKHDF_PATH`: output file, overwritten if it exists.
 
@@ -116,8 +116,8 @@ module Visualization
             @assert !any(isnothing, rows) "some species are missing in the simulation results"
             simulations_df = simulations_df[Int.(rows), :]
         end
-        flows = Float64.(graph_df.flows[is_line])
-        volumes = Float64.(graph_df.volumes[is_line])
+        flows = Float64.(graph_df.flows_L_per_min[is_line])
+        volumes = Float64.(graph_df.volumes_L[is_line])
         # column-major: all lines of the first time point, then of the second, ...
         concentrations = vec(Float64.(Matrix(simulations_df[:, 2:end])))
 
