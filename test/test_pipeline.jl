@@ -14,6 +14,7 @@ tree_info = TreeStructure(;
     n_node = 10,
     tree_components = TreeDefinitions().vascular_trees["Rectangle_quad"],
     GRAPH_DIR = GRAPH_DIR,
+    CONFIG_DIR = DATA_DIR, # mesh (rectangle.ply) of the test data
 )
 sim_options = SimulationOptions(
     tspan = (0.0, 1.0),
@@ -24,7 +25,8 @@ sim_options = SimulationOptions(
 )
 flow_scaling_factor = 1.0
 
-process_julia_graph(tree_info)
+distribution = PeakValueGaussian(peak_value = 1.0, min_value = 0.5, spread = 25.0)
+process_julia_graph(tree_info, distribution)
 process_terminal_nodes(tree_info)
 for tree ∈ [tree_info.vascular_trees; "T"]
     @test isfile(joinpath(GRAPH_DIR, "graphs", "$(tree).arrow"))

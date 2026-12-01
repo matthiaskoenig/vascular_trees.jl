@@ -23,32 +23,45 @@ TODO: ids of outflow edges are wrong: they are built before the edges are revers
 =#
 
 """
-    process_julia_graph(tree_info)
+    process_julia_graph(tree_info, pressure_distrib)
 
 Process every vessel tree listed in `tree_info.vascular_trees` and save one `.arrow` file per tree.
 
 # Arguments
-- `tree_info`: a `TreeStructure` (provides `vascular_trees` and `GRAPH_DIR`).
+- `tree_info`: a `TreeStructure` (provides `vascular_trees`, `GRAPH_DIR` and `MESH`).
+- `pressure_distrib`: settings of the terminal pressure distribution (see `pressure_field`).
 """
-function process_julia_graph(tree_info)
+function process_julia_graph(tree_info, pressure_distrib)
     @info "Processing individual trees..."
+    mesh = load_mesh(tree_info.MESH) # loaded once, shared by all trees
+    # distribution over the mesh: saves pressure.vtu / pressure_volume.vti, the volume data
+    # is also shown in the pressure reports
+    field = create_pressure_field(tree_info, pressure_distrib, mesh)
     for vascular_tree ∈ tree_info.vascular_trees
-        process_individual_tree(tree_info.GRAPH_DIR, vascular_tree)
+        process_individual_tree(tree_info.GRAPH_DIR, vascular_tree, mesh, pressure_distrib, field)
     end
 end
 
 """
-    process_individual_tree(GRAPH_DIR, vascular_tree)
+    process_individual_tree(GRAPH_DIR, vascular_tree, mesh, pressure_distrib, field)
 
 Full pipeline for one vessel tree: read its files, add the information needed for the ODE
-system, build the output table and save it to `<GRAPH_DIR>/graphs/<vascular_tree>.arrow`.
+system, build the output table, set up the pressure system (inflow trees only, with an HTML
+report in `<GRAPH_DIR>/reports`) and save the table to `<GRAPH_DIR>/graphs/<vascular_tree>.arrow`.
+`field` is the result of [`create_pressure_field`](@ref).
 """
-function process_individual_tree(GRAPH_DIR::String, vascular_tree::String)
+function process_individual_tree(GRAPH_DIR::String, vascular_tree::String, mesh, pressure_distrib, field)
     GRAPH_PATH, EDGES_PATH, NODES_PATH = paths_initialization(GRAPH_DIR, vascular_tree)
     edges_df, nodes_df = read_graph(GRAPH_PATH, EDGES_PATH, NODES_PATH)
     add_graph_characteristics!(edges_df, vascular_tree)
     graph_df = build_arrow_df(edges_df, nodes_df, vascular_tree)
-    
+
+    # pressures: only inflow trees for now (outflow trees are not set up)
+    if graph_df.is_inflow[1]
+        create_problem(graph_df, mesh, pressure_distrib)
+        write_pressure_report(joinpath(GRAPH_DIR, "reports", "pressure_report_$(vascular_tree).html"), graph_df, field)
+    end
+
     mkpath(joinpath(GRAPH_DIR, "graphs"))
     save_as_arrow(graph_df, joinpath(GRAPH_DIR, "graphs/$(vascular_tree).arrow"))
 end

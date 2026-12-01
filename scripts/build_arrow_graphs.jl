@@ -17,7 +17,8 @@ Run: `julia --project scripts/build_arrow_graphs.jl`, or in the REPL
 
 What must be specified (keyword arguments, defaults below):
 1. t_options (tree configurations and numbers of nodes)
-2. debug (colored log prefixes and the per-subsystem stages of VascularTrees)
+2. pressure_distrib (relative pressure distribution of the terminal nodes over the mesh)
+3. debug (colored log prefixes and the per-subsystem stages of VascularTrees)
 
 Supported configurations: those in `TreeDefinitions` (src/common/definitions.jl),
 currently "Rectangle_quad" and "Rectangle_trio".
@@ -36,11 +37,14 @@ function main(;
     # === Graph options ===
     # options for graph, i.e., number of nodes and type of tree
     t_options = TreeOptions(
-        n_nodes = [10, 100, 1000],  #10, 100, 1000, 10000, 100000, 1000000, 10000000
+        n_nodes = [10, 100, 1000, 10000],  #10, 100, 1000, 10000, 100000, 1000000, 10000000
         tree_configurations = [
             "Rectangle_quad",
         ],
     ),
+    # === Pressure options ===
+    # relative pressure of the terminal nodes, from their coordinates in the mesh
+    pressure_distrib = PeakValueGaussian(peak_value = 1.0, min_value = 0.8, spread = 25.0),
     # colored log prefixes; debug = true also shows the per-subsystem stages of VascularTrees
     debug = false,
 )
@@ -53,7 +57,7 @@ function main(;
                 TreeStructure(; tree_configuration = tree_configuration, n_node = n_node, tree_components = trees.vascular_trees[tree_configuration])
             @info "Working on $(tree_info.graph_id)"
             # load (.lg and .csv), process and save (as .arrow) each graph (vascular tree)
-            process_julia_graph(tree_info)
+            process_julia_graph(tree_info, pressure_distrib)
             # load (.arrow) every graph that this tree includes, collect info that we
             # need for the correct ODEs for the terminal part that connects all the parts of this tree
             # together and save it in one file (as .arrow)

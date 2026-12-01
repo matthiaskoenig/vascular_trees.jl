@@ -14,6 +14,7 @@ module Definitions
         VascularTreeParameters,
         TerminalParameters,
         TreePressures,
+        TreeFlows,
         PressureDistribution,
         PeakValueGaussian
 
@@ -57,6 +58,13 @@ module Definitions
             "P" => 10.0,
             "V" => 3.0,
             "B" => 4.0,
+        )
+    end
+
+    @with_kw struct TreeFlows
+        flows_L_per_min::Dict{String,Float64} = Dict(
+            "A" => 0.4,
+            "P" => 1.15,
         )
     end
 

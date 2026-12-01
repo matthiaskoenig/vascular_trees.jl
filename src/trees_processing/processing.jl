@@ -16,7 +16,7 @@ module TreesProcessing
 
     export process_julia_graph,
         process_terminal_nodes,
-        create_pressure_distribution
+        create_pressure_field
 
     using DataFrames,
         Parameters,
@@ -27,13 +27,15 @@ module TreesProcessing
         GeoIO,
         Meshes,
         Unitful,
-        GeoTables
+        GeoTables,
+        LinearSolve
 
     using ..Definitions:
         FlowDirections,
         ODE_groups,
         TreeStructure,
-        TreePressures
+        TreePressures,
+        TreeFlows
 
     using ..TableUtils:
         get_extended_vector,
@@ -56,6 +58,7 @@ module TreesProcessing
     include("trees/edge_labeling.jl")
     include("trees/pressure/define_pressure_distribution.jl")
     include("trees/pressure/pressure_solving.jl")
+    include("trees/pressure/pressure_report.jl")
     include("trees/individual_trees.jl")
     include("terminal_nodes/terminal_nodes.jl")
 end
