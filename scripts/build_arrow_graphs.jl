@@ -44,7 +44,7 @@ function main(;
     ),
     # === Pressure options ===
     # relative pressure of the terminal nodes, from their coordinates in the mesh
-    pressure_distrib = PeakValueGaussian(peak_value = 1.0, min_value = 0.8, spread = 25.0),
+    pressure_distrib = PeakValueGaussian(peak_value = 1.0, min_value = 0.5, spread = 25.0),
     # colored log prefixes; debug = true also shows the per-subsystem stages of VascularTrees
     debug = false,
 )

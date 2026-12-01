@@ -43,6 +43,40 @@ end
 
 xyz(p) = ustrip.(to(p))
 
+"""
+    mesh_volume(mesh) -> Float64
+
+Volume enclosed by the closed surface `mesh`, in the cube of the mesh length unit
+(e.g. mm³ if the coordinates are in mm; unitless, like [`xyz`](@ref)).
+
+Divergence theorem: every face, split into triangles `(a, b, c)` (fan from its first vertex,
+so quads / polygons work too), adds the signed volume of the tetrahedron `(o, a, b, c)`:
+
+    V = |Σ (a - o) · ((b - o) × (c - o))| / 6
+
+`o` is the centroid of the mesh (any point gives the same result for a closed surface, a point
+close to the mesh reduces rounding errors). `abs` makes the result independent of whether
+the faces point outward or inward. The surface must be closed and consistently oriented,
+otherwise the result is wrong.
+"""
+function mesh_volume(mesh)
+    o = xyz(centroid(mesh))
+    six_volume = 0.0 # 6 · signed volume
+    for face in elements(mesh)
+        v = [xyz(p) .- o for p in vertices(face)]
+        for k in 2:(length(v) - 1) # triangle fan (v1, vk, vk+1)
+            six_volume += _triple_product(v[1], v[k], v[k + 1])
+        end
+    end
+    return abs(six_volume) / 6
+end
+
+# a · (b × c)
+_triple_product(a, b, c) =
+    a[1] * (b[2] * c[3] - b[3] * c[2]) -
+    a[2] * (b[1] * c[3] - b[3] * c[1]) +
+    a[3] * (b[1] * c[2] - b[2] * c[1])
+
 # peak_value at the center, approaches min_value far from it
 gaussian(x, center, settings) = settings.min_value +
     (settings.peak_value - settings.min_value) * exp(-sum(abs2, x .- center) / (2*settings.spread^2))

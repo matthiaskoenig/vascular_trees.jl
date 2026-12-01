@@ -13,8 +13,6 @@ module Definitions
         ODE_groups, 
         VascularTreeParameters,
         TerminalParameters,
-        TreePressures,
-        TreeFlows,
         PressureDistribution,
         PeakValueGaussian
 
@@ -41,30 +39,6 @@ module Definitions
             "Rectangle_trio" => Dict(:inflow_trees => ["A", "P"], :outflow_trees => ["V"]),
             "Rectangle_quad" =>
                 Dict(:inflow_trees => ["A", "P"], :outflow_trees => ["V", "B"]), #["P", "A", "V", "B"]
-        )
-    end
-
-    """
-    TreePressures()
-
-    Boundary pressure of every tree at its marginal node (inlet of an inflow tree,
-    outlet of an outflow tree), in mmHg:
-
-    Converted to Pa in the pressure system (`MMHG_TO_PA` in `trees/pressure.jl`).
-    """
-    @with_kw struct TreePressures
-        pressures_mmHg::Dict{String,Float64} = Dict(
-            "A" => 80.0,
-            "P" => 10.0,
-            "V" => 3.0,
-            "B" => 4.0,
-        )
-    end
-
-    @with_kw struct TreeFlows
-        flows_L_per_min::Dict{String,Float64} = Dict(
-            "A" => 0.4,
-            "P" => 1.15,
         )
     end
 

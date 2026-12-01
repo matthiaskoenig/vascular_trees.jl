@@ -85,7 +85,7 @@ function create_problem(df, mesh, pressure_distrib)
         push!(cols, root)
         push!(values, 1.0)
         push!(labels, "+1")
-        right_side[next_row] = TreePressures().pressures_mmHg[id]
+        right_side[next_row] = LiverPressures().root_mmHg[id]
     end
 
     # One more row, the known inflow Q of the tree: 1·Q = Q_in
@@ -94,7 +94,7 @@ function create_problem(df, mesh, pressure_distrib)
     push!(cols, q_col)
     push!(values, 1.0)
     push!(labels, "+1")
-    right_side[next_row] = TreeFlows().flows_L_per_min[id]
+    right_side[next_row] = LiverFlows().root_L_per_min[id]
 
     # Compact numbering: keep only rows / columns that have at least one entry.
     # Empty rows (edges of groups 2, 3, outflow marginal edges) and empty columns
