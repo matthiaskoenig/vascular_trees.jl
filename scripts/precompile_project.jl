@@ -7,7 +7,7 @@ trees = TreeDefinitions()
 for cfg in ["Rectangle_quad"]           
     tree_info = TreeStructure(; tree_configuration = cfg, n_node = 10,
                               tree_components = trees.vascular_trees[cfg])
-    process_julia_graph(tree_info, PeakValueGaussian(peak_value = 1.0, min_value = 0.5, spread = 25.0))
+    process_julia_graph(tree_info, PressureDistribution(id = :gaussian, length_scale = 25.0))
     process_terminal_nodes(tree_info)
     run_simulations(
         tree_info,

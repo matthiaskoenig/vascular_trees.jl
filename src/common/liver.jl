@@ -1,38 +1,41 @@
 module LiverParameters
 
-    export RootPressures,
-        LiverFlows
+    export LiverPressures,
+        LiverFlows,
+        LIVER_VOLUME
 
     using Parameters
 
-    """
-    RootPressures()
+    const LIVER_VOLUME = 1.5 # [L]
 
-    Boundary pressure of every tree at its marginal node (inlet of an inflow tree,
-    outlet of an outflow tree), in mmHg:
-
-    Converted to Pa in the pressure system (`MMHG_TO_PA` in `trees/pressure.jl`).
     """
-    @with_kw struct LiverPressures{I <: Int}
-        root_mmHg::Dict{String,I} = Dict(
+    LiverPressures()
+
+    Pressures of every tree in mmHg (absolute values, not scaled by the volume):
+    - `root_mmHg`: at the marginal node (inlet of an inflow tree, outlet of an outflow tree);
+    - `terminal_mmHg`: median pressure of the terminal nodes (the width of the band around it is
+      `PressureDistribution().terminal_tolerance`).
+    """
+    @with_kw struct LiverPressures
+        root_mmHg::Dict{String,Float64} = Dict(
             "A" => 80.0,
             "P" => 10.0,
             "V" => 3.0,
             "B" => 4.0,
         )
-        terminal_mmHg::Dict{String,I} = Dict(
-            "A" => 25,
-            "P" => 8,
-            "V" => 4,
-            "B" => 7,
+        terminal_mmHg::Dict{String,Float64} = Dict(
+            "A" => 25.0,
+            "P" => 8.0,
+            "V" => 4.0,
+            "B" => 7.0,
         )
     end
 
     @with_kw struct LiverFlows
         root_L_per_min::Dict{String,Float64} = Dict(
-            "A" => 0.4,
-            "P" => 1.15,
-            "V" => 1.45,
+            "A" => 0.35,
+            "P" => 1.0,
+            "V" => 1.35,
             "B" => 0.00013
         )
     end

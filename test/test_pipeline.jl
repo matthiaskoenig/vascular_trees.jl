@@ -25,7 +25,7 @@ sim_options = SimulationOptions(
 )
 flow_scaling_factor = 1.0
 
-distribution = PeakValueGaussian(peak_value = 1.0, min_value = 0.5, spread = 25.0)
+distribution = PressureDistribution(id = :gaussian, length_scale = 25.0)
 process_julia_graph(tree_info, distribution)
 process_terminal_nodes(tree_info)
 for tree ∈ [tree_info.vascular_trees; "T"]

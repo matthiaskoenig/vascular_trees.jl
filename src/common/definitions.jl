@@ -8,13 +8,13 @@ in pharmacokinetic_models.jl.
 module Definitions
 
     export TreeDefinitions,
-        FlowDirections, 
+        MeshUnits,
+        FlowDirections,
         TreeStructure,  
         ODE_groups, 
         VascularTreeParameters,
         TerminalParameters,
-        PressureDistribution,
-        PeakValueGaussian
+        PressureDistribution
 
     using Parameters
 
@@ -39,6 +39,29 @@ module Definitions
             "Rectangle_trio" => Dict(:inflow_trees => ["A", "P"], :outflow_trees => ["V"]),
             "Rectangle_quad" =>
                 Dict(:inflow_trees => ["A", "P"], :outflow_trees => ["V", "B"]), #["P", "A", "V", "B"]
+        )
+    end
+
+    """
+    MeshUnits()
+
+    Length unit of the mesh coordinates (`.ply` in `CONFIG_DIR`) of every tree configuration,
+    same keys as `TreeDefinitions().vascular_trees`. The `.ply` file has no units itself, so the
+    numbers in it are interpreted in this unit (e.g. to compare them with the tree coordinates,
+    which are in mm, or to convert the mesh volume to L).
+
+    | Configuration      | Unit |
+    |:-------------------|:-----|
+    | `"Rectangle_trio"` | mm   |
+    | `"Rectangle_quad"` | mm   |
+
+    Use: `MeshUnits().length_units["Rectangle_quad"]` → `"mm"`; where a Unitful unit is needed,
+    convert it there with `uparse("mm")`.
+    """
+    @with_kw struct MeshUnits
+        length_units::Dict{String,String} = Dict(
+            "Rectangle_trio" => "mm",
+            "Rectangle_quad" => "mm",
         )
     end
 
@@ -167,14 +190,44 @@ module Definitions
         terminal_difference::Array{T, 2} = zeros(1, terminal_matrix_size[2])
     end
 
-    abstract type PressureDistribution end
+    """
+    PressureDistribution(; id = :gaussian, length_scale = nothing, cv = 0.5, terminal_tolerance = 0.2,
+                           root_condition = :flow, peak_position = :center)
 
-    @with_kw struct PeakValueGaussian{T<:AbstractFloat} <: PressureDistribution
+    Terminal pressure distribution over the mesh. Its shape is 1 at the center, decaying with the
+    distance from it; only the shape is used: per tree, the terminal pressures are mapped into the
+    band `LiverPressures().terminal_mmHg · (1 ± terminal_tolerance)` (see `terminal_target_pressures`).
+
+    # Fields
+    - `id`: the shape, one of
+      - `:gaussian`: exp(-r² / (2·length_scale²));
+      - `:log_normal`: right half of a log-normal, shifted so that its mode is at the center
+        (sharper top, longer tail than the Gaussian), see `log_normal`.
+    - `length_scale` (mesh units, e.g. mm): Gaussian: standard deviation; log-normal: mean m.
+      `nothing` (default): `R / 2`, where `R` is the reach of the domain = largest distance from
+      the center to a mesh vertex or a tree node (nodes outside the mesh included), see `domain_reach`.
+    - `cv`: `:log_normal` only, coefficient of variation √v / m = skewness
+      (small: almost Gaussian, large: sharp top and long tail).
+    - `terminal_tolerance`: relative half-width of the terminal pressure band: all terminal
+      pressures lie in `terminal_mmHg · (1 ± terminal_tolerance)` around their median
+      `terminal_mmHg`, e.g. 25 ± 5 mmHg for A with 0.2.
+    - `root_condition`: what is fixed at the root of an inflow tree (besides the terminal pressures):
+      - `:flow`: the inflow Q = `LiverFlows` scaled to the mesh volume; the root pressure is a result;
+      - `:pressure`: the root pressure p₁ = `LiverPressures().root_mmHg`; the inflow Q is a result.
+    - `peak_position`: only `:center` is supported.
+    """
+    @with_kw struct PressureDistribution
         id::Symbol = :gaussian
-        peak_value::T
-        min_value::T = zero(peak_value)    # value far from the peak (the Gaussian goes from peak_value to min_value)
-        spread::T
+        length_scale::Union{Nothing,Float64} = nothing   # mesh units; nothing: R / 2
+        cv::Float64 = 0.5                                 # :log_normal only
+        terminal_tolerance::Float64 = 0.2                 # terminal pressures in median · (1 ± tolerance)
+        root_condition::Symbol = :pressure                    # :flow (fix Q_in) or :pressure (fix p₁)
         peak_position::Symbol = :center
-        @assert min_value <= peak_value "min_value must be <= peak_value"
+        @assert id in (:gaussian, :log_normal) "id must be :gaussian or :log_normal"
+        @assert root_condition in (:flow, :pressure) "root_condition must be :flow or :pressure"
+        @assert isnothing(length_scale) || length_scale > 0 "length_scale must be > 0"
+        @assert cv > 0 "cv must be > 0"
+        @assert terminal_tolerance >= 0 "terminal_tolerance must be >= 0"
+        @assert peak_position == :center "only peak_position = :center is supported"
     end
 end

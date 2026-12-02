@@ -31,11 +31,15 @@ module TreesProcessing
         LinearSolve
 
     using ..Definitions:
+        MeshUnits,
         FlowDirections,
         ODE_groups,
-        TreeStructure,
-        TreePressures,
-        TreeFlows
+        TreeStructure
+
+    using ..LiverParameters: 
+        LiverPressures, 
+        LiverFlows, 
+        LIVER_VOLUME
 
     using ..TableUtils:
         get_extended_vector,
@@ -56,6 +60,7 @@ module TreesProcessing
 
     include("read_tree_files.jl")
     include("trees/edge_labeling.jl")
+    include("trees/volume_scaling.jl")
     include("trees/pressure/define_pressure_distribution.jl")
     include("trees/pressure/pressure_solving.jl")
     include("trees/pressure/pressure_report.jl")

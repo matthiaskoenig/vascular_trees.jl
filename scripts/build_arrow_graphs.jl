@@ -44,7 +44,9 @@ function main(;
     ),
     # === Pressure options ===
     # relative pressure of the terminal nodes, from their coordinates in the mesh
-    pressure_distrib = PeakValueGaussian(peak_value = 1.0, min_value = 0.5, spread = 25.0),
+    # shape of the terminal pressures over the mesh (:gaussian or :log_normal), length scale R/2
+    # from the domain; the values are mapped into LiverPressures().terminal_mmHg · (1 ± terminal_tolerance)
+    pressure_distrib = PressureDistribution(id = :gaussian),
     # colored log prefixes; debug = true also shows the per-subsystem stages of VascularTrees
     debug = false,
 )
