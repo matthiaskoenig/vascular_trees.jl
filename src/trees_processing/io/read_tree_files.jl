@@ -17,9 +17,6 @@ Inflow/outflow direction is irrelevant at this stage; every tree is read as flow
 the highest-index node to the lowest. Direction reversal is handled downstream.
 =#
 
-const MM3_PER_L = 1e6
-const S_PER_MIN = 60
-const PA_PER_MMHG = 133.322
 
 """
     read_edges(GRAPH_PATH, EDGES_PATH) -> DataFrame
@@ -154,4 +151,45 @@ function read_nodes(NODES_PATH::String)::DataFrame
     )
 
     return nodes_df
+end
+
+"""
+    get_tree_paths(GRAPH_DIR, vascular_tree) -> (GRAPH_PATH, EDGES_PATH, NODES_PATH)
+
+Return paths to the `.lg`, `_edges.csv` and `_nodes.csv` files of `vascular_tree`
+(all in `<GRAPH_DIR>/julia/`).
+"""
+function get_tree_paths(
+    GRAPH_DIR::String,
+    vascular_tree::String,
+)::Tuple{String,String,String}
+    GRAPH_PATH::String = joinpath(GRAPH_DIR, "julia/$(vascular_tree).lg")
+    EDGES_PATH::String = joinpath(GRAPH_DIR, "julia/$(vascular_tree)_edges.csv")
+    NODES_PATH::String = joinpath(GRAPH_DIR, "julia/$(vascular_tree)_nodes.csv")
+
+    return GRAPH_PATH, EDGES_PATH, NODES_PATH
+end
+
+"""
+    read_graph(GRAPH_PATH, EDGES_PATH, NODES_PATH) -> (edges_df, nodes_df)
+
+Read the graph files of one tree.
+
+# Returns
+- `edges_df`: one row per edge; `source_id`, `target_id` joined with the edge
+  attributes (`leaf`, `radius_mm`, `flows_L_per_min`, `length_mm`, `pressure_drop`, `volumes_L`,
+  `conductances_L_per_mmHg_min`).
+- `nodes_df`: one row per node; `ids`, `x`, `y`, `z`.
+
+See `read_edges` / `read_nodes` in read_tree_files.jl for renaming and unit conversion.
+"""
+function read_graph(
+    GRAPH_PATH::String,
+    EDGES_PATH::String,
+    NODES_PATH::String,
+)::Tuple{DataFrame,DataFrame}
+    edges_df::DataFrame = read_edges(GRAPH_PATH, EDGES_PATH)
+    nodes_df::DataFrame = read_nodes(NODES_PATH)
+
+    return edges_df, nodes_df
 end

@@ -4,7 +4,7 @@
 
 Write a stand-alone HTML page to `path` with the solved pressures and flows of one tree (inflow
 or outflow; outflow edges are reversed, so in both cases edges follow the blood).
-`df` is the tree table after [`create_problem`](@ref), i.e. with the columns
+`df` is the tree table after [`solve_tree_pressures!`](@ref), i.e. with the columns
 `nodes_pressures_mmHg`, `pressure_drops_mmHg` and `pressure_flows_L_per_min`.
 `field` is the result of [`create_pressure_field`](@ref) (the data of `pressure_volume.vti`);
 if given, the page also shows the distribution over the mesh as three slices (xy, xz, yz)
@@ -12,7 +12,7 @@ through the center of the mesh.
 
 The page contains:
 - a summary: root pressure and inflow `Q` of the solution next to the prescribed values
-  (`LiverPressures`, `LiverFlows` scaled to the mesh volume, see [`volume_scaling`](@ref)),
+  (`LiverPressures`, `LiverFlows` scaled to the mesh volume, see [`compute_volume_scaling`](@ref)),
   and the flow balance `Q` vs. the sum of the preterminal flows;
 - all factors of the volume scaling and the root vessel before / after scaling;
 - the mesh: volume (L and the cube of its length unit), share of the liver and dimensions
@@ -56,26 +56,24 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
     edge_r = df.radius_scaled_mm[edge_rows]
     edge_c = df.conductances_scaled_L_per_mmHg_min[edge_rows]
 
-    # edges follow the blood in both tree types (outflow trees are reversed):
-    # inflow: root → … → terminals, terminal = target of a preterminal edge, marginal (0, root)
-    # outflow: terminals → … → root, terminal = source of a preterminal edge, marginal (root, 0)
+    # terminal and root nodes, for inflow and outflow trees (see get_terminal_node / get_root_node)
     is_inflow = df.is_inflow[1]
-    terminal_nodes = [is_inflow ? e[2] : e[1] for (e, g) in zip(edges, edge_group) if g == groups.preterminal]
+    terminal_nodes = [get_terminal_node(e, is_inflow) for (e, g) in zip(edges, edge_group) if g == groups.preterminal]
     terminal_p = [pressure_by_node[n] for n in terminal_nodes]
 
     # === summary values
     k_marginal = findfirst(==(groups.marginal), df.ODE_groups)
-    root = is_inflow ? df.all_edges[k_marginal][2] : df.all_edges[k_marginal][1]
+    root = get_root_node(df.all_edges, df.ODE_groups, is_inflow)
     p_root = pressure_by_node[root]
     Q = df.pressure_flows_L_per_min[k_marginal]
     Q_terminals = sum(q for (q, g) in zip(edge_q, edge_group) if g == groups.preterminal; init = 0.0)
     # prescribed boundary values and scaling factors for the mesh volume: the same `scaling`
-    # (from volume_scaling) that create_problem used
+    # (from compute_volume_scaling) that solve_tree_pressures! used
     bc = scaling
     p_root_given = isnothing(bc) ? NaN : bc.p_root_mmHg
     p_terminal_given = isnothing(bc) ? NaN : bc.p_terminal_mmHg
     Q_given = isnothing(bc) ? NaN : bc.Q_root_L_per_min
-    p_terminal_median = _median(terminal_p)
+    p_terminal_median = _compute_median(terminal_p)
 
     # === sign checks: physically all pressures are > 0, all flows follow the edges (> 0), and the
     # root is the highest (inflow: blood enters there) / lowest (outflow: blood leaves there) pressure
@@ -86,34 +84,34 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
     n_neg_pre = count(x -> x[2] == groups.preterminal, neg_edges)
     checks = [
         ("Negative node pressures", length(neg_nodes), length(node_ids),
-            join(("node $(n): $(_fmt(p)) mmHg" for (n, p) in neg_nodes), "; ")),
+            join(("node $(n): $(_format_number(p)) mmHg" for (n, p) in neg_nodes), "; ")),
         ("Negative edge flows", length(neg_edges), length(edges),
             "other: $(n_neg_other), preterminal: $(n_neg_pre)" *
             (isempty(neg_edges) ? "" : " — " *
-             join(("$(e[1]) → $(e[2]): $(_fmt(q)) L/min" for (e, _, q) in neg_edges), "; "))),
+             join(("$(e[1]) → $(e[2]): $(_format_number(q)) L/min" for (e, _, q) in neg_edges), "; "))),
         ("Terminals $(is_inflow ? "above" : "below") the root pressure", length(wrong_side), length(terminal_nodes),
-            join(("node $(n): $(_fmt(p)) mmHg" for (n, p) in wrong_side), "; ")),
+            join(("node $(n): $(_format_number(p)) mmHg" for (n, p) in wrong_side), "; ")),
     ]
 
     summary = [
         # 1. root
-        ("Root pressure (solved)", _fmt(p_root), "mmHg"),
-        ("Root pressure (LiverPressures, $(fixed(root_condition == :pressure)))", _fmt(p_root_given), "mmHg"),
-        ("Root Q (solved)", _fmt(Q), "L/min"),
-        ("Root Q (LiverFlows · V_mesh / V_liver, $(fixed(root_condition == :flow)))", _fmt(Q_given), "L/min"),
+        ("Root pressure (solved)", _format_number(p_root), "mmHg"),
+        ("Root pressure (LiverPressures, $(fixed(root_condition == :pressure)))", _format_number(p_root_given), "mmHg"),
+        ("Root Q (solved)", _format_number(Q), "L/min"),
+        ("Root Q (LiverFlows · V_mesh / V_liver, $(fixed(root_condition == :flow)))", _format_number(Q_given), "L/min"),
         # 2. tree
-        ("Median terminal pressure (solved)", _fmt(p_terminal_median), "mmHg"),
-        ("Median terminal pressure (LiverPressures, prescribed)", _fmt(p_terminal_given), "mmHg"),
+        ("Median terminal pressure (solved)", _format_number(p_terminal_median), "mmHg"),
+        ("Median terminal pressure (LiverPressures, prescribed)", _format_number(p_terminal_given), "mmHg"),
         ("Terminal pressure band (prescribed)", isnothing(bc) || isnothing(terminal_tolerance) ? "–" :
-            "$(_fmt(p_terminal_given * (1 - terminal_tolerance))) … " *
-            "$(_fmt(p_terminal_given * (1 + terminal_tolerance))) (± $(_fmt(100 * terminal_tolerance)) %)", "mmHg"),
-        ("Σ preterminal flows", _fmt(Q_terminals), "L/min"),
-        ("Terminal pressures (min … max)", "$(_fmt(minimum(terminal_p))) … $(_fmt(maximum(terminal_p)))", "mmHg"),
+            "$(_format_number(p_terminal_given * (1 - terminal_tolerance))) … " *
+            "$(_format_number(p_terminal_given * (1 + terminal_tolerance))) (± $(_format_number(100 * terminal_tolerance)) %)", "mmHg"),
+        ("Σ preterminal flows", _format_number(Q_terminals), "L/min"),
+        ("Terminal pressures (min … max)", "$(_format_number(minimum(terminal_p))) … $(_format_number(maximum(terminal_p)))", "mmHg"),
         ("Nodes / edges / terminals", "$(length(node_ids)) / $(length(edges)) / $(length(terminal_nodes))", ""),
         # 3. mesh
-        _mesh_rows(mesh_info, bc)...,
+        _build_mesh_rows(mesh_info, bc)...,
         # 4. volume scaling (all factors, volume_scaling.jl)
-        _scaling_rows(df, bc, k_marginal)...,
+        _build_scaling_rows(df, bc, k_marginal)...,
     ]
 
     # === edge segments for the 3D plot: x1, x2, null, ... (null breaks the line between edges)
@@ -127,9 +125,9 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
     end
 
     # === distribution over the mesh (data of pressure_volume.vti): slices through the center
-    slices = isnothing(field) ? [] : _mesh_slices(field)
-    slices_js = "[" * join(("{name: $(_js(s.name)), a: $(s.a - 1), b: $(s.b - 1), " *
-                            "u: $(_js(s.us)), v: $(_js(s.vs)), z: $(_js(s.rows))}" for s in slices), ",") * "]"
+    slices = isnothing(field) ? [] : _extract_mesh_slices(field)
+    slices_js = "[" * join(("{name: $(_convert_to_js(s.name)), a: $(s.a - 1), b: $(s.b - 1), " *
+                            "u: $(_convert_to_js(s.us)), v: $(_convert_to_js(s.vs)), z: $(_convert_to_js(s.rows))}" for s in slices), ",") * "]"
     terminal_xyz = [collect(coord_by_node[n]) for n in terminal_nodes]
 
     # === terminals: flow of the preterminal edge feeding each terminal (same order as terminal_nodes)
@@ -142,17 +140,17 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
     data = """
     const D = {
       slices: $(slices_js),
-      terminal_xyz: $(_js(terminal_xyz)),
-      terminal_ids: $(_js(terminal_nodes)),
-      terminal_q: $(_js(terminal_q)),
-      terminal_dist: $(_js(terminal_dist)),
-      id: $(_js(id)),
-      nodes: {id: $(_js(node_ids)), x: $(_js(first.(node_xyz))), y: $(_js(getindex.(node_xyz, 2))),
-              z: $(_js(last.(node_xyz))), p: $(_js(node_p))},
-      seg: {x: $(_js(seg_x)), y: $(_js(seg_y)), z: $(_js(seg_z)), q: $(_js(seg_q))},
-      edges: {i: $(_js(first.(edges))), j: $(_js(last.(edges))), g: $(_js(edge_group)), q: $(_js(edge_q)),
-              q_gen: $(_js(edge_q_gen)), dp: $(_js(edge_dp)), r: $(_js(edge_r)), c: $(_js(edge_c))},
-      terminal_p: $(_js(terminal_p))
+      terminal_xyz: $(_convert_to_js(terminal_xyz)),
+      terminal_ids: $(_convert_to_js(terminal_nodes)),
+      terminal_q: $(_convert_to_js(terminal_q)),
+      terminal_dist: $(_convert_to_js(terminal_dist)),
+      id: $(_convert_to_js(id)),
+      nodes: {id: $(_convert_to_js(node_ids)), x: $(_convert_to_js(first.(node_xyz))), y: $(_convert_to_js(getindex.(node_xyz, 2))),
+              z: $(_convert_to_js(last.(node_xyz))), p: $(_convert_to_js(node_p))},
+      seg: {x: $(_convert_to_js(seg_x)), y: $(_convert_to_js(seg_y)), z: $(_convert_to_js(seg_z)), q: $(_convert_to_js(seg_q))},
+      edges: {i: $(_convert_to_js(first.(edges))), j: $(_convert_to_js(last.(edges))), g: $(_convert_to_js(edge_group)), q: $(_convert_to_js(edge_q)),
+              q_gen: $(_convert_to_js(edge_q_gen)), dp: $(_convert_to_js(edge_dp)), r: $(_convert_to_js(edge_r)), c: $(_convert_to_js(edge_c))},
+      terminal_p: $(_convert_to_js(terminal_p))
     };
     """
 
@@ -217,7 +215,7 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
             axes_name = ("x", "y", "z")
             for s in slices
                 println(io, "<div class=\"card\"><h2>$(uppercase(s.name)) slice, ",
-                    "$(axes_name[s.c]) = $(_fmt(s.level))</h2><div id=\"slice_$(s.name)\" class=\"plot slice\"></div></div>")
+                    "$(axes_name[s.c]) = $(_format_number(s.level))</h2><div id=\"slice_$(s.name)\" class=\"plot slice\"></div></div>")
             end
             println(io, "</div>")
         end
@@ -239,14 +237,14 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
 end
 
 """
-    _mesh_slices(field) -> Vector
+    _extract_mesh_slices(field) -> Vector
 
 Three axis-aligned slices (xy, xz, yz) of the grid in `field` (from `create_pressure_field`),
 each at the grid level closest to the center of the mesh. Every slice has the in-plane
 coordinates `us` (horizontal axis `a`) and `vs` (vertical axis `b`), and `rows`: the values as
 rows over `vs`, `NaN` outside the mesh.
 """
-function _mesh_slices(field)
+function _extract_mesh_slices(field)
     pts = field.grid_xyz
     slices = []
     for (name, a, b, c) in (("xy", 1, 2, 3), ("xz", 1, 3, 2), ("yz", 2, 3, 1))
@@ -268,73 +266,73 @@ function _mesh_slices(field)
 end
 
 """
-    _mesh_rows(mesh_info, bc) -> Vector{Tuple{String,String,String}}
+    _build_mesh_rows(mesh_info, bc) -> Vector{Tuple{String,String,String}}
 
 Summary rows `(name, value, unit)` about the mesh: volume in L and in the cube of the mesh
 length unit, share of the liver volume, and the size of the bounding box.
 """
-function _mesh_rows(mesh_info, bc)
+function _build_mesh_rows(mesh_info, bc)
     isnothing(mesh_info) && return [("Mesh", "–", "")]
     u = mesh_info.length_unit
     volume_raw = ustrip(uconvert(uparse(u)^3, mesh_info.volume_L * u"L")) # volume in u³
     size = mesh_info.hi .- mesh_info.lo
     return [
-        ("Mesh volume", "$(_fmt(mesh_info.volume_L)) L = $(_fmt(volume_raw)) $(u)³", ""),
+        ("Mesh volume", "$(_format_number(mesh_info.volume_L)) L = $(_format_number(volume_raw)) $(u)³", ""),
         ("Share of the liver volume", isnothing(bc) ? "–" :
-            "$(_fmt(100 * bc.volume_ratio)) % of $(_fmt(LIVER_VOLUME)) L", ""),
-        ("Mesh dimensions (bounding box)", join(_fmt.(size), " × "), u),
+            "$(_format_number(100 * bc.volume_ratio)) % of $(_format_number(LIVER_VOLUME)) L", ""),
+        ("Mesh dimensions (bounding box)", join(_format_number.(size), " × "), u),
     ]
 end
 
 """
-    _scaling_rows(df, bc, k_marginal) -> Vector{Tuple{String,String,String}}
+    _build_scaling_rows(df, bc, k_marginal) -> Vector{Tuple{String,String,String}}
 
 Summary rows `(name, value, unit)` with all factors of the volume scaling (`bc` from
-[`volume_scaling`](@ref)) and, as a spot check, the radius / conductance of the root vessel
+[`compute_volume_scaling`](@ref)) and, as a spot check, the radius / conductance of the root vessel
 before and after scaling: the real edge next to the marginal edge `k_marginal`, i.e. its
 successor in an inflow tree (marginal `(0, root)`) or its predecessor in an outflow tree
 (marginal `(root, 0)`).
 """
-function _scaling_rows(df, bc, k_marginal)
+function _build_scaling_rows(df, bc, k_marginal)
     isnothing(bc) && return [("Volume scaling", "–", "")]
     ρ = bc.volume_ratio
     # root vessel: first real edge after (inflow) / before (outflow) the marginal edge
     neighbors = df.is_inflow[1] ? df.successors[k_marginal] : df.predecessors[k_marginal]
     k = first(neighbors)
     return [
-        ("Scaling: ρ = V_mesh / V_liver", _fmt(ρ), ""),
-        ("Scaling: flow × ρ", _fmt(bc.flow_factor), ""),
-        ("Scaling: radius × ρ^(1/3) (Murray)", _fmt(bc.radius_factor), ""),
-        ("Scaling: conductance × ρ^(4/3)", _fmt(bc.conductance_factor), ""),
-        ("Scaling: vessel volume × ρ^(2/3)", _fmt(bc.vessel_volume_factor), ""),
+        ("Scaling: ρ = V_mesh / V_liver", _format_number(ρ), ""),
+        ("Scaling: flow × ρ", _format_number(bc.flow_factor), ""),
+        ("Scaling: radius × ρ^(1/3) (Murray)", _format_number(bc.radius_factor), ""),
+        ("Scaling: conductance × ρ^(4/3)", _format_number(bc.conductance_factor), ""),
+        ("Scaling: vessel volume × ρ^(2/3)", _format_number(bc.vessel_volume_factor), ""),
         ("Root vessel radius (generator → scaled)",
-            "$(_fmt(df.radius_mm[k])) → $(_fmt(df.radius_scaled_mm[k]))", "mm"),
+            "$(_format_number(df.radius_mm[k])) → $(_format_number(df.radius_scaled_mm[k]))", "mm"),
         ("Root vessel conductance (generator → scaled)",
-            "$(_fmt(df.conductances_L_per_mmHg_min[k])) → $(_fmt(df.conductances_scaled_L_per_mmHg_min[k]))",
+            "$(_format_number(df.conductances_L_per_mmHg_min[k])) → $(_format_number(df.conductances_scaled_L_per_mmHg_min[k]))",
             "L/(mmHg·min)"),
         ("Root vessel flow (generator → scaled)",
-            "$(_fmt(df.flows_L_per_min[k])) → $(_fmt(df.flows_scaled_L_per_min[k]))", "L/min"),
+            "$(_format_number(df.flows_L_per_min[k])) → $(_format_number(df.flows_scaled_L_per_min[k]))", "L/min"),
     ]
 end
 
 # median without Statistics: middle value, or the average of the two middle values
-function _median(v)
+function _compute_median(v)
     s = sort(v)
     n = length(s)
     return isodd(n) ? s[(n + 1) ÷ 2] : (s[n ÷ 2] + s[n ÷ 2 + 1]) / 2
 end
 
 # number formatting for the summary table
-_fmt(x) = isfinite(x) ? string(round(x; sigdigits = 6)) : "–"
+_format_number(x) = isfinite(x) ? string(round(x; sigdigits = 6)) : "–"
 
 # Julia value -> JavaScript literal (NaN / Inf / missing -> null)
-_js(::Missing) = "null"
-_js(x::Bool) = string(x)
-_js(x::Integer) = string(x)
-_js(x::Real) = isfinite(x) ? string(Float64(x)) : "null"
-_js(x::AbstractString) = "\"" * escape_string(x) * "\""
-_js(t::Tuple) = _js(collect(t))
-_js(v::AbstractVector) = "[" * join((_js(x) for x in v), ",") * "]"
+_convert_to_js(::Missing) = "null"
+_convert_to_js(x::Bool) = string(x)
+_convert_to_js(x::Integer) = string(x)
+_convert_to_js(x::Real) = isfinite(x) ? string(Float64(x)) : "null"
+_convert_to_js(x::AbstractString) = "\"" * escape_string(x) * "\""
+_convert_to_js(t::Tuple) = _convert_to_js(collect(t))
+_convert_to_js(v::AbstractVector) = "[" * join((_convert_to_js(x) for x in v), ",") * "]"
 
 const _PRESSURE_REPORT_CSS = """
 :root { --bg: #ffffff; --fg: #1d1d1f; --muted: #6e6e73; --card: #f5f5f7; --line: #d2d2d7; }

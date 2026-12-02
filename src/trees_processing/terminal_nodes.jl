@@ -13,7 +13,7 @@ Idea of this module: to collect and save the information about terminal nodes th
 Workflow:
 1. [`process_terminal_nodes`](@ref) - entry point: load, process, save.
 2. [`collect_graphs_information!`](@ref) - load the `.arrow` table of every tree.
-3. [`prepare_tnodes_info`](@ref) - fill the blocks of the output table, tree by tree.
+3. [`build_tnodes_table`](@ref) - fill the blocks of the output table, tree by tree.
     - [`get_terminal_coordinates`](@ref) - coordinates of every terminal in one tree.
     - [`assemble_tnodes_table`](@ref) - stack the blocks into one `DataFrame`.
 
@@ -24,7 +24,7 @@ TODO: Flow affiliations are wrong.
     process_terminal_nodes(tree_info)
 
 Load every individual vessel tree listed in `tree_info.vascular_trees`, collect the
-terminal node information with [`prepare_tnodes_info`](@ref), and save it to
+terminal node information with [`build_tnodes_table`](@ref), and save it to
 `<tree_info.GRAPH_DIR>/graphs/T.arrow`.
 
 `tree_info` must provide `GRAPH_DIR`, `vascular_trees` and `tree_components`
@@ -39,7 +39,7 @@ function process_terminal_nodes(tree_info)
     # load the tables of all trees (graphs) that belong to this tree configuration
     collect_graphs_information!(graphs, tree_info)
 
-    tnodes_info_df = prepare_tnodes_info(graphs, tree_info)
+    tnodes_info_df = build_tnodes_table(graphs, tree_info)
     save_as_arrow(tnodes_info_df, joinpath(tree_info.GRAPH_DIR, "graphs/T.arrow"))
     # CSV.write(joinpath(tree_info.GRAPH_DIR, "graphs/T.csv"),tnodes_info_df)
 end
@@ -78,7 +78,7 @@ function collect_graphs_information!(graphs::Dict{String,DataFrame}, tree_info)
 end
 
 """
-    prepare_tnodes_info(graphs::Dict{String,DataFrame}, tree_info) -> DataFrame
+    build_tnodes_table(graphs::Dict{String,DataFrame}, tree_info) -> DataFrame
 
 Build the terminal node table from the loaded trees in `graphs`.
 
@@ -103,7 +103,7 @@ Inflow rows and coordinate rows follow the order of `tree_info.vascular_trees`.
 Coordinates come from [`get_terminal_coordinates`](@ref). A terminal whose leaf node
 is not found keeps the coordinates `(0.0, 0.0, 0.0)` and the tree id `""`.
 """
-function prepare_tnodes_info(
+function build_tnodes_table(
     graphs::Dict{String,DataFrame},
     tree_info
 )::DataFrame
@@ -136,9 +136,8 @@ function prepare_tnodes_info(
         graph = graphs[tree_id]
         # rows of this tree's table that are preterminal edges (one per terminal)
         preterminal = graph.ODE_groups .== groups.preterminal
-        if graph[1, :is_inflow]
-            # the leaf of an inflow edge is its target node (see get_terminal_coordinates)
-            leaf_node_index = 2
+        is_inflow = graph[1, :is_inflow]
+        if is_inflow
             # each inflow tree gets its own row with flows, flow ids and species ids
             flow_values[k_inflow, :] .=
                 selection_from_df(graph, (preterminal, :flows_L_per_min))
@@ -152,8 +151,6 @@ function prepare_tnodes_info(
             )
             k_inflow += 1
         else
-            # outflow edges were reversed, so their leaf is the source node
-            leaf_node_index = 1
             flow_values[1, :] .+= selection_from_df(graph, (preterminal, :flows_L_per_min))
         end
 
@@ -165,7 +162,7 @@ function prepare_tnodes_info(
             graph.nodes_ids,
             graph.nodes_coordinates,
             graph.all_edges[preterminal],
-            leaf_node_index
+            is_inflow
         )
         species_affiliations[tree_row, found] .= tree_name
     end
@@ -182,21 +179,16 @@ function prepare_tnodes_info(
 end
 
 """
-    get_terminal_coordinates(nodes_ids, nodes_coordinates, preterminal_edges, leaf_node_index)
+    get_terminal_coordinates(nodes_ids, nodes_coordinates, preterminal_edges, is_inflow)
         -> (leaf_coordinates, found)
 
 Coordinates of every terminal in one tree: element k belongs to the k-th preterminal
 edge, i.e. to terminal k.
 
 Only nodes have coordinates, so each preterminal edge takes the coordinates of one of
-its two nodes, its leaf node (the attribute convention is described in read_tree_files.jl).
-Edges in outflow trees were reversed earlier, so the leaf node is on a different side:
-
-- inflow trees: the target node, e.g. edge `(3, 6)` gets the coordinates of node 6;
-- outflow trees: the source node.
-
-`leaf_node_index` is the index of the leaf node in the edge tuple: `1` for the source,
-`2` for the target.
+its two nodes, its leaf node (the attribute convention is described in read_tree_files.jl),
+given by [`get_terminal_node`](@ref): the target in an inflow tree (e.g. edge `(3, 6)` gets
+the coordinates of node 6), the source in an outflow tree (its edges were reversed).
 
 Takes the table columns, not the whole `DataFrame`, so that Julia compiles this
 function for the actual column types (function barrier).
@@ -208,7 +200,7 @@ function get_terminal_coordinates(
     nodes_ids,
     nodes_coordinates,
     preterminal_edges,
-    leaf_node_index,
+    is_inflow::Bool,
 )
     leaf_coordinates::Vector{NTuple{3,Float64}} = fill((0.0, 0.0, 0.0), length(preterminal_edges))
     found = falses(length(preterminal_edges))
@@ -223,7 +215,7 @@ function get_terminal_coordinates(
 
     # k-th preterminal edge -> coordinates of terminal k as seen from this tree
     for (kg, edge) in enumerate(preterminal_edges)
-        coordinates = get(coordinates_by_node, edge[leaf_node_index], nothing)
+        coordinates = get(coordinates_by_node, get_terminal_node(edge, is_inflow), nothing)
         # leaf node not found: keep the default (0, 0, 0), found[kg] stays false
         isnothing(coordinates) && continue
         leaf_coordinates[kg] = coordinates
@@ -237,7 +229,7 @@ end
     assemble_tnodes_table(species_ids, species_coordinates, species_affiliations,
         flow_ids, flow_values, n_terminals) -> DataFrame
 
-Convert the blocks filled by [`prepare_tnodes_info`](@ref) into the output table:
+Convert the blocks filled by [`build_tnodes_table`](@ref) into the output table:
 one row per terminal, every column has one concrete type (no `Any`).
 
 # Columns

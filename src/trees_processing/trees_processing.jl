@@ -3,14 +3,21 @@ Functions that convert the vessel trees written by the SyntheticVascularTrees ge
 `.arrow` tables used by the simulations.
 
 Data flow:
-1. `process_julia_graph` (individual_trees.jl): for every individual tree (A, P, V, B, ...) the
-   generator files are read (read_tree_files.jl), special edges are labeled and created
-   (edge_labeling.jl), and `<GRAPH_DIR>/graphs/<tree>.arrow` is saved.
+1. `process_julia_graph` (pipeline.jl): for every individual tree (A, P, V, B, ...) the
+   generator files are read (io/), the tree table is built and scaled to the mesh volume
+   (graph/), its pressures and flows are solved over the mesh (mesh/, pressure/), and
+   `<GRAPH_DIR>/graphs/<tree>.arrow` is saved.
 2. `process_terminal_nodes` (terminal_nodes.jl): the `.arrow` tables of all trees are loaded,
    the terminal node information is collected (terminal k = k-th preterminal edge of every
    tree), and `<GRAPH_DIR>/graphs/T.arrow` is saved.
 
 Step 1 must run before step 2.
+
+Folders:
+- `io/`       reading the generator files;
+- `graph/`    edge labels, the tree table, volume scaling;
+- `mesh/`     the mesh of the domain (volume, reach);
+- `pressure/` hydraulics, terminal pressure distribution, equations, solve, report.
 """
 module TreesProcessing
 
@@ -36,10 +43,16 @@ module TreesProcessing
         ODE_groups,
         TreeStructure
 
-    using ..LiverParameters: 
-        LiverPressures, 
-        LiverFlows, 
-        LIVER_VOLUME
+    using ..LiverParameters:
+        LiverPressures,
+        LiverFlows,
+        LIVER_VOLUME,
+        BLOOD_VISCOSITY_PA_S
+
+    using ..Units:
+        MM3_PER_L,
+        S_PER_MIN,
+        PA_PER_MMHG
 
     using ..TableUtils:
         get_extended_vector,
@@ -58,12 +71,17 @@ module TreesProcessing
     # It is split equally between all terminal nodes.
     const volume_geometry::Float64 = (0.100 * 0.100 * 0.10) / 1000
 
-    include("read_tree_files.jl")
-    include("trees/edge_labeling.jl")
-    include("trees/volume_scaling.jl")
-    include("trees/pressure/define_pressure_distribution.jl")
-    include("trees/pressure/pressure_solving.jl")
-    include("trees/pressure/pressure_report.jl")
-    include("trees/individual_trees.jl")
-    include("terminal_nodes/terminal_nodes.jl")
+    # in pipeline order
+    include("io/read_tree_files.jl")
+    include("graph/edge_labeling.jl")
+    include("graph/graph_table.jl")
+    include("graph/volume_scaling.jl")
+    include("mesh/mesh.jl")
+    include("pressure/hydraulics.jl")
+    include("pressure/distribution.jl")
+    include("pressure/equations.jl")
+    include("pressure/solve.jl")
+    include("pressure/report.jl")
+    include("pipeline.jl")
+    include("terminal_nodes.jl")
 end

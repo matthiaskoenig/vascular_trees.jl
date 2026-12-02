@@ -46,9 +46,14 @@ scripts/                      # run scripts, each defines main(; options...)
 └── precompile_project.jl     #   precompile workload for building the sysimage
 src/
 ├── VascularTrees.jl          # main module
-├── common/                   # paths, tree definitions, option structs, table utilities
+├── common/                   # paths, units, tree definitions, liver parameters, options, table utilities, logging
 ├── trees_processing/         # reading and processing of the generated tree files
-│   ├── individual_trees.jl   #   one .arrow table per vascular tree
+│   ├── trees_processing.jl   #   module TreesProcessing (includes in pipeline order)
+│   ├── pipeline.jl           #   process_julia_graph: one .arrow table (+ pressures, report) per tree
+│   ├── io/                   #   reading the generator files (.lg, edge / node CSVs)
+│   ├── graph/                #   edge labels, tree table, scaling to the mesh volume
+│   ├── mesh/                 #   mesh of the domain: loading, volume, reach
+│   ├── pressure/             #   hydraulics, terminal pressure distribution, equations, solve, HTML report
 │   └── terminal_nodes.jl     #   T.arrow, terminal nodes connecting the trees
 ├── models/                   # pharmacokinetic ODE models, Jacobians and interventions
 │   └── equations/            # ODE right-hand sides of the trees and the terminal part
@@ -89,6 +94,10 @@ results/
             ├── graphs/                      # OUTPUT of build_arrow_graphs.jl
             │   ├── <tree>.arrow             #   one table per vascular tree
             │   └── T.arrow                  #   terminal nodes connecting the trees
+            ├── reports/                     # OUTPUT of build_arrow_graphs.jl
+            │   └── pressure_report_<tree>.html  # solved pressures / flows of every tree
+            ├── pressure.vtu                 # OUTPUT of build_arrow_graphs.jl: distribution on the mesh surface
+            ├── pressure_volume.vti          #   distribution on a grid over the mesh (ParaView)
             ├── simulations/                 # OUTPUT of run_simulations.jl
             │   └── <tree>[_<f>Q]_simulations_<dt>_dt.arrow
             ├── vtkhdf/                      # OUTPUT of create_vtk.jl (not for T)

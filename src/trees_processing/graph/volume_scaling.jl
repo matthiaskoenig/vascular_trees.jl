@@ -18,7 +18,7 @@ radii scaled with Murray's law:
 =#
 
 """
-    volume_scaling(id, V_mesh) -> NamedTuple
+    compute_volume_scaling(id, V_mesh) -> NamedTuple
 
 All scaling of tree `id` to a mesh of volume `V_mesh` (L), in one place (see the table at the top
 of `volume_scaling.jl`):
@@ -29,7 +29,7 @@ of `volume_scaling.jl`):
   `Q_root_L_per_min` (`LiverFlows` · ρ; prescribed inflow of the pressure system, the root
   pressure `p_root_mmHg` is only a reference to compare the solved root pressure with).
 """
-function volume_scaling(id, V_mesh)
+function compute_volume_scaling(id, V_mesh)
     ρ = V_mesh / LIVER_VOLUME
     return (;
         volume_ratio = ρ,
@@ -49,7 +49,7 @@ end
     apply_volume_scaling!(df, scaling) -> df
 
 Add the scaled columns of one tree table (raw generator columns are kept), with the factors of
-`scaling` (from [`volume_scaling`](@ref)):
+`scaling` (from [`compute_volume_scaling`](@ref)):
 - `radius_scaled_mm` = `radius_mm` · `radius_factor`;
 - `conductances_scaled_L_per_mmHg_min` = `conductances_L_per_mmHg_min` · `conductance_factor`
   (the same as recomputing π d⁴ / (128 μ l) from the scaled radius);

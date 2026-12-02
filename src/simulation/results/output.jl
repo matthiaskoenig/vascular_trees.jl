@@ -69,7 +69,6 @@ function check_disk_space(tree_info, n_states_total::Int, n_time_points::Int, si
           "$(gb(worst_case)) GB needed if all $(n_time_points) time points are stored, " *
           "$(gb(available)) GB available (at most " *
           "$(fld(available, bytes(1))) time points fit; adaptive saving stores fewer)"
-    return nothing
 end
 
 

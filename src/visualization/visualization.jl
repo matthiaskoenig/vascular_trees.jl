@@ -6,7 +6,7 @@ Writes the simulation results of every vascular tree as a time-dependent VTKHDF 
 
 # Input (per vascular tree, in `<GRAPH_DIR>/`)
 - `graphs/<tree>.arrow` - geometry: node ids and coordinates, edges, flows, volumes
-  (see `build_arrow_df` in individual_trees.jl).
+  (see `build_arrow_df` in trees_processing/graph/graph_table.jl).
 - `simulations/<tree>[_<f>Q]_simulations_<dt>_dt.arrow` - one row per species, one column per
   stored time point (see `save_solutions` in output.jl).
 

@@ -1,132 +1,7 @@
 #=
-Converts every individual vessel tree (e.g. arterial `A`, portal `P`, venous `V`, biliary `B`)
-from the graph files written by the tree generator into one `.arrow` table that contains
-everything the ODE model and the terminal-nodes processing need.
-
-# Input (per tree, in `<GRAPH_DIR>/julia/`)
-- `<tree>.lg`        - list of edges (graph skeleton).
-- `<tree>_edges.csv` - edge attributes (radius, flow, length, ...), stored per target node.
-- `<tree>_nodes.csv` - node attributes (id, x/y/z coordinates).
-
-# Output
-- `<GRAPH_DIR>/graphs/<tree>.arrow` - one table per tree, see [`build_arrow_df`](@ref).
-
-# Main steps
-1. read the files into an edges dataframe and a nodes dataframe;
-2. add ids, edge labels, terminal and marginal edges, ODE groups;
-3. reverse edges of outflow trees;
-4. find predecessors and successors of every edge;
-5. collect everything in one table and save it.
-
-TODO: ids of outflow edges are wrong: they are built before the edges are reversed, so they are
-`source_target` of the original direction (`target_source` of the final one).
+Building the table of one tree: special edges and ODE groups, outflow reversal,
+predecessors / successors, and the final `.arrow` table (see `build_arrow_df`).
 =#
-
-"""
-    process_julia_graph(tree_info, pressure_distrib)
-
-Process every vessel tree listed in `tree_info.vascular_trees` and save one `.arrow` file per tree.
-
-# Arguments
-- `tree_info`: a `TreeStructure` (provides `vascular_trees`, `GRAPH_DIR` and `MESH`).
-- `pressure_distrib`: settings of the terminal pressure distribution (see `pressure_field`).
-"""
-function process_julia_graph(tree_info, pressure_distrib)
-    @info "Processing individual trees..."
-    mesh = load_mesh(tree_info.MESH) # loaded once, shared by all trees
-    # size of the mesh: volume in L, length unit of its coordinates, bounding box (in that unit)
-    # and reach = largest distance from the center to a mesh vertex or a tree node (all trees,
-    # nodes outside the mesh included): the length scale of the distribution, same for all trees
-    bbox = boundingbox(mesh)
-    mesh_info = (;
-        volume_L = mesh_volume(mesh, tree_info.tree_configuration),
-        length_unit = MeshUnits().length_units[tree_info.tree_configuration],
-        lo = xyz(minimum(bbox)),
-        hi = xyz(maximum(bbox)),
-        reach = domain_reach(mesh, tree_info.GRAPH_DIR, tree_info.vascular_trees),
-    )
-    @info "Pressure distribution: reach of the domain R = $(mesh_info.reach) $(mesh_info.length_unit)"
-    # distribution over the mesh: saves pressure.vtu / pressure_volume.vti, the volume data
-    # is also shown in the pressure reports
-    field = create_pressure_field(tree_info, pressure_distrib, mesh, mesh_info.reach)
-    for vascular_tree ∈ tree_info.vascular_trees
-        process_individual_tree(tree_info.GRAPH_DIR, vascular_tree, mesh, pressure_distrib, field, mesh_info)
-    end
-end
-
-"""
-    process_individual_tree(GRAPH_DIR, vascular_tree, mesh, pressure_distrib, field, mesh_info)
-
-Full pipeline for one vessel tree: read its files, add the information needed for the ODE
-system, build the output table, scale it to the volume of the mesh (all trees, see
-`volume_scaling.jl`), set up the pressure system (inflow and outflow trees, with an HTML report in
-`<GRAPH_DIR>/reports`) and save the table to `<GRAPH_DIR>/graphs/<vascular_tree>.arrow`.
-`field` is the result of [`create_pressure_field`](@ref). `mesh_info` holds the size of the mesh:
-`volume_L` (the tree and the liver boundary values are scaled to it, see [`volume_scaling`](@ref)),
-`length_unit` and the bounding box `lo` / `hi` (shown in the report).
-"""
-function process_individual_tree(GRAPH_DIR::String, vascular_tree::String, mesh, pressure_distrib, field, mesh_info)
-    GRAPH_PATH, EDGES_PATH, NODES_PATH = paths_initialization(GRAPH_DIR, vascular_tree)
-    edges_df, nodes_df = read_graph(GRAPH_PATH, EDGES_PATH, NODES_PATH)
-    add_graph_characteristics!(edges_df, vascular_tree)
-    graph_df = build_arrow_df(edges_df, nodes_df, vascular_tree)
-
-    # all scaling to the mesh volume in one step (radius, conductance, vessel volume, flow; raw
-    # columns kept), for every tree, before anything uses the values
-    scaling = volume_scaling(vascular_tree, mesh_info.volume_L)
-    apply_volume_scaling!(graph_df, scaling)
-
-    # pressures and flows of every tree (inflow and outflow), with an HTML report
-    create_problem(graph_df, mesh, pressure_distrib, scaling, mesh_info.reach)
-    write_pressure_report(joinpath(GRAPH_DIR, "reports", "pressure_report_$(vascular_tree).html"), graph_df, field;
-        mesh_info = mesh_info, scaling = scaling, terminal_tolerance = pressure_distrib.terminal_tolerance,
-        root_condition = pressure_distrib.root_condition)
-
-    mkpath(joinpath(GRAPH_DIR, "graphs"))
-    save_as_arrow(graph_df, joinpath(GRAPH_DIR, "graphs/$(vascular_tree).arrow"))
-end
-
-#=================================================================================================================================#
-"""
-    paths_initialization(GRAPH_DIR, vascular_tree) -> (GRAPH_PATH, EDGES_PATH, NODES_PATH)
-
-Return paths to the `.lg`, `_edges.csv` and `_nodes.csv` files of `vascular_tree`
-(all in `<GRAPH_DIR>/julia/`).
-"""
-function paths_initialization(
-    GRAPH_DIR::String,
-    vascular_tree::String,
-)::Tuple{String,String,String}
-    GRAPH_PATH::String = joinpath(GRAPH_DIR, "julia/$(vascular_tree).lg")
-    EDGES_PATH::String = joinpath(GRAPH_DIR, "julia/$(vascular_tree)_edges.csv")
-    NODES_PATH::String = joinpath(GRAPH_DIR, "julia/$(vascular_tree)_nodes.csv")
-
-    return GRAPH_PATH, EDGES_PATH, NODES_PATH
-end
-
-"""
-    read_graph(GRAPH_PATH, EDGES_PATH, NODES_PATH) -> (edges_df, nodes_df)
-
-Read the graph files of one tree.
-
-# Returns
-- `edges_df`: one row per edge; `source_id`, `target_id` joined with the edge
-  attributes (`leaf`, `radius_mm`, `flows_L_per_min`, `length_mm`, `pressure_drop`, `volumes_L`,
-  `conductances_L_per_mmHg_min`).
-- `nodes_df`: one row per node; `ids`, `x`, `y`, `z`.
-
-See `read_edges` / `read_nodes` in read_tree_files.jl for renaming and unit conversion.
-"""
-function read_graph(
-    GRAPH_PATH::String,
-    EDGES_PATH::String,
-    NODES_PATH::String,
-)::Tuple{DataFrame,DataFrame}
-    edges_df::DataFrame = read_edges(GRAPH_PATH, EDGES_PATH)
-    nodes_df::DataFrame = read_nodes(NODES_PATH)
-
-    return edges_df, nodes_df
-end
 
 """
     add_graph_characteristics!(edges_df, vascular_tree)
@@ -324,3 +199,24 @@ function get_pre_postelements(edges::Vector{Tuple{Int,Int}})
     post = [filter(!=(i), get(outgoing, t, no_edges)) for (i, (_, t)) in enumerate(edges)]
     return pre, post
 end
+
+"""
+    get_root_node(edges, edge_groups, is_inflow) -> Int
+
+Root of a tree: the real node of its marginal edge (`edge_groups == groups.marginal`).
+Edges follow the blood in both tree types (outflow trees are reversed), so the marginal edge is
+`(0, root)` in an inflow tree (blood enters) and `(root, 0)` in an outflow tree (blood leaves).
+"""
+function get_root_node(edges, edge_groups, is_inflow::Bool)
+    marginal_edge = edges[findfirst(==(groups.marginal), edge_groups)]
+    return is_inflow ? marginal_edge[2] : marginal_edge[1]
+end
+
+"""
+    get_terminal_node(preterminal_edge, is_inflow) -> Int
+
+Terminal (leaf) node of a preterminal edge. Edges follow the blood in both tree types, so the
+leaf is the target in an inflow tree (blood flows towards the leaf, e.g. edge `(3, 6)` → 6)
+and the source in an outflow tree (blood flows away from it).
+"""
+get_terminal_node(preterminal_edge, is_inflow::Bool) = is_inflow ? preterminal_edge[2] : preterminal_edge[1]

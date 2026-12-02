@@ -196,16 +196,16 @@ module Definitions
 
     Terminal pressure distribution over the mesh. Its shape is 1 at the center, decaying with the
     distance from it; only the shape is used: per tree, the terminal pressures are mapped into the
-    band `LiverPressures().terminal_mmHg · (1 ± terminal_tolerance)` (see `terminal_target_pressures`).
+    band `LiverPressures().terminal_mmHg · (1 ± terminal_tolerance)` (see `compute_terminal_pressures`).
 
     # Fields
     - `id`: the shape, one of
       - `:gaussian`: exp(-r² / (2·length_scale²));
       - `:log_normal`: right half of a log-normal, shifted so that its mode is at the center
-        (sharper top, longer tail than the Gaussian), see `log_normal`.
+        (sharper top, longer tail than the Gaussian), see `compute_log_normal`.
     - `length_scale` (mesh units, e.g. mm): Gaussian: standard deviation; log-normal: mean m.
       `nothing` (default): `R / 2`, where `R` is the reach of the domain = largest distance from
-      the center to a mesh vertex or a tree node (nodes outside the mesh included), see `domain_reach`.
+      the center to a mesh vertex or a tree node (nodes outside the mesh included), see `compute_domain_reach`.
     - `cv`: `:log_normal` only, coefficient of variation √v / m = skewness
       (small: almost Gaussian, large: sharp top and long tail).
     - `terminal_tolerance`: relative half-width of the terminal pressure band: all terminal

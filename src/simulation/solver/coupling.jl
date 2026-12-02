@@ -6,7 +6,7 @@ preterminal species for inflow trees, terminal species for outflow trees.
 `species_ODE_groups` holds the ODE group of every species of the tree.
 
 The indices are in table order: element k is the species connected to terminal k (column k of
-the terminal block), the same order as in `T.arrow` (see `prepare_tnodes_info`).
+the terminal block), the same order as in `T.arrow` (see `build_tnodes_table`).
 """
 function get_synchronization_indices(graph_id, species_ODE_groups)
     group = graph_id in flow_direction.inflow_trees ? groups.preterminal : groups.terminal

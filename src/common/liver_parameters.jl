@@ -2,11 +2,13 @@ module LiverParameters
 
     export LiverPressures,
         LiverFlows,
-        LIVER_VOLUME
+        LIVER_VOLUME,
+        BLOOD_VISCOSITY_PA_S
 
     using Parameters
 
     const LIVER_VOLUME = 1.5 # [L]
+    const BLOOD_VISCOSITY_PA_S = 3.71e-3 # dynamic viscosity of blood [Pa·s]
 
     """
     LiverPressures()
