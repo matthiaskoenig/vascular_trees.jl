@@ -261,7 +261,7 @@ function assemble_tnodes_table(species_ids, species_coordinates, species_affilia
         block_to_df(species_coordinates, "coordinates"), # one column per tree
         block_to_df(species_affiliations, "affiliation"),
         block_to_df(flow_ids, "flow_id"),                # flow_id_1 = "Outflow"
-        block_to_df(flow_values, "pressure_flows_L_per_min"), # flow_value_L_per_min_1 = summed outflow
+        block_to_df(flow_values, "pressure_flows_L_per_min"), # pressure_flows_L_per_min = summed outflow
         DataFrame(volume_L = fill(mesh_volume / n_terminals, n_terminals))
     )
 end
