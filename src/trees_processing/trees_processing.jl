@@ -46,6 +46,7 @@ module TreesProcessing
     using ..LiverParameters:
         LiverPressures,
         LiverFlows,
+        LiverRadii,
         LIVER_VOLUME,
         BLOOD_VISCOSITY_PA_S
 

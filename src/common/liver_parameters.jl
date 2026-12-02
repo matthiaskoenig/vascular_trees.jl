@@ -2,6 +2,7 @@ module LiverParameters
 
     export LiverPressures,
         LiverFlows,
+        LiverRadii,
         LIVER_VOLUME,
         BLOOD_VISCOSITY_PA_S
 
@@ -39,6 +40,15 @@ module LiverParameters
             "P" => 1.0,
             "V" => 1.35,
             "B" => 0.00013
+        )
+    end
+
+    @with_kw struct LiverRadii
+        root_mm::Dict{String,Float64} = Dict(
+            "A" => 1.7,
+            "P" => 5.0,
+            "V" => 3.0,
+            "B" => 2.0
         )
     end
 end

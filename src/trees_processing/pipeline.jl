@@ -60,9 +60,11 @@ function process_individual_tree(GRAPH_DIR::String, vascular_tree::String, press
     add_graph_characteristics!(edges_df, vascular_tree)
     graph_df = build_arrow_df(edges_df, nodes_df, vascular_tree)
 
+    
     # all scaling to the mesh volume in one step (radius, conductance, vessel volume, flow; raw
     # columns kept), for every tree, before anything uses the values
-    scaling = compute_volume_scaling(vascular_tree, mesh_info.volume_L)
+    r0 = find_r0(graph_df)
+    scaling = compute_volume_scaling(vascular_tree, mesh_info.volume_L, r0)
     apply_volume_scaling!(graph_df, scaling)
 
     # pressures and flows of every tree (inflow and outflow), with an HTML report
@@ -73,4 +75,12 @@ function process_individual_tree(GRAPH_DIR::String, vascular_tree::String, press
 
     mkpath(joinpath(GRAPH_DIR, "graphs"))
     save_as_arrow(graph_df, joinpath(GRAPH_DIR, "graphs/$(vascular_tree).arrow"))
+end
+
+function find_r0(df)
+    k = findfirst(==(groups.marginal), df.ODE_groups)
+    isnothing(k) && error("Tree $(df.vascular_tree_id[1]) has no marginal edge")
+    neighbors = df.is_inflow[1] ? df.successors[k] : df.predecessors[k]
+    length(neighbors) == 1 || error("Tree $(df.vascular_tree_id[1]) has $(length(neighbors)) root edges")
+    return df.radius_mm[neighbors[1]]
 end
