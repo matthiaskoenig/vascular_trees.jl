@@ -33,24 +33,13 @@ Process every vessel tree listed in `tree_info.vascular_trees` and save one `.ar
 """
 function process_julia_graph(tree_info, pressure_distrib)
     @info "Processing individual trees..."
-    mesh = load_mesh(tree_info.MESH) # loaded once, shared by all trees
-    # size of the mesh: volume in L, length unit of its coordinates, bounding box (in that unit)
-    # and reach = largest distance from the center to a mesh vertex or a tree node (all trees,
-    # nodes outside the mesh included): the length scale of the distribution, same for all trees
-    bbox = boundingbox(mesh)
-    mesh_info = (;
-        volume_L = compute_mesh_volume(mesh, tree_info.tree_configuration),
-        length_unit = MeshUnits().length_units[tree_info.tree_configuration],
-        lo = strip_units(minimum(bbox)),
-        hi = strip_units(maximum(bbox)),
-        reach = compute_domain_reach(mesh, tree_info.GRAPH_DIR, tree_info.vascular_trees),
-    )
+    mesh_info = collect_mesh_info(tree_info)
     @info "Pressure distribution: reach of the domain R = $(mesh_info.reach) $(mesh_info.length_unit)"
     # distribution over the mesh: saves pressure.vtu / pressure_volume.vti, the volume data
     # is also shown in the pressure reports
-    field = create_pressure_field(tree_info, pressure_distrib, mesh, mesh_info.reach)
+    field = create_pressure_field(tree_info, pressure_distrib, mesh_info.mesh, mesh_info.reach)
     for vascular_tree ∈ tree_info.vascular_trees
-        process_individual_tree(tree_info.GRAPH_DIR, vascular_tree, mesh, pressure_distrib, field, mesh_info)
+        process_individual_tree(tree_info.GRAPH_DIR, vascular_tree, pressure_distrib, field, mesh_info)
     end
 end
 
@@ -65,7 +54,7 @@ system, build the output table, scale it to the volume of the mesh (all trees, s
 `volume_L` (the tree and the liver boundary values are scaled to it, see [`compute_volume_scaling`](@ref)),
 `length_unit` and the bounding box `lo` / `hi` (shown in the report).
 """
-function process_individual_tree(GRAPH_DIR::String, vascular_tree::String, mesh, pressure_distrib, field, mesh_info)
+function process_individual_tree(GRAPH_DIR::String, vascular_tree::String, pressure_distrib, field, mesh_info)
     GRAPH_PATH, EDGES_PATH, NODES_PATH = get_tree_paths(GRAPH_DIR, vascular_tree)
     edges_df, nodes_df = read_graph(GRAPH_PATH, EDGES_PATH, NODES_PATH)
     add_graph_characteristics!(edges_df, vascular_tree)
@@ -77,7 +66,7 @@ function process_individual_tree(GRAPH_DIR::String, vascular_tree::String, mesh,
     apply_volume_scaling!(graph_df, scaling)
 
     # pressures and flows of every tree (inflow and outflow), with an HTML report
-    solve_tree_pressures!(graph_df, mesh, pressure_distrib, scaling, mesh_info.reach)
+    solve_tree_pressures!(graph_df, mesh_info.mesh, pressure_distrib, scaling, mesh_info.reach)
     write_pressure_report(joinpath(GRAPH_DIR, "reports", "pressure_report_$(vascular_tree).html"), graph_df, field;
         mesh_info = mesh_info, scaling = scaling, terminal_tolerance = pressure_distrib.terminal_tolerance,
         root_condition = pressure_distrib.root_condition)

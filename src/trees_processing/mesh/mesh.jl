@@ -3,6 +3,19 @@ Mesh of the domain (`.ply` in CONFIG_DIR): loading, unitless coordinates, volume
 reach (largest distance from its center to a mesh vertex or a tree node).
 =#
 
+function collect_mesh_info(tree_info)
+    mesh = load_mesh(tree_info.MESH) # loaded once, shared by all trees
+    bbox = boundingbox(mesh)
+    return (;
+        mesh = mesh,
+        volume_L = compute_mesh_volume(mesh, tree_info.tree_configuration),
+        length_unit = MeshUnits().length_units[tree_info.tree_configuration],
+        lo = strip_units(minimum(bbox)),
+        hi = strip_units(maximum(bbox)),
+        reach = compute_domain_reach(mesh, tree_info.GRAPH_DIR, tree_info.vascular_trees),
+    )
+end
+
 function load_mesh(MESH_DIR)
     return GeoIO.load(only(MESH_DIR)).geometry
 end
