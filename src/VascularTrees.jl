@@ -15,7 +15,7 @@ module VascularTrees
     include("trees_processing/trees_processing.jl")
     
     # part that runs simulations
-    include("models/pharmacokinetic_models.jl")
+    include("models/models.jl")
 
     include("simulation/setup/parameters.jl")
     include("simulation/results/benchmarking.jl")
