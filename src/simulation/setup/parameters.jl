@@ -78,8 +78,8 @@ module ODEparameters
             tree_df.vascular_tree_id[1],
             tree_df.is_inflow[1],
             Vector(tree_df.species_ids),
-            tree_df.flows_L_per_min .* flow_scaling_factor,
-            Vector(tree_df.volumes_L),
+            tree_df.pressure_flows_L_per_min .* flow_scaling_factor,
+            Vector(tree_df.volumes_scaled_L),
             Vector(tree_df.ODE_groups),
             predecessors_idx,
             predecessors_offset,
@@ -106,7 +106,7 @@ module ODEparameters
             # columns species_id_1..k → rows of a (n_inflow+1) * n_terminals block
             species_ids = permutedims(Matrix{String}(tnodes_df[:, r"^species_id_"])),
             flow_values = permutedims(Matrix{Float64}(tnodes_df[:, r"^flow_value_L_per_min_"])) .* flow_scaling_factor,
-            volumes = tnodes_df.volume_L[1]
+            volumes = tnodes_df.volumes_scaled_L[1]
         )
 
         return p

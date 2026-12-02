@@ -59,11 +59,7 @@ function main(;
                 TreeStructure(; tree_configuration = tree_configuration, n_node = n_node, tree_components = trees.vascular_trees[tree_configuration])
             @info "Working on $(tree_info.graph_id)"
             # load (.lg and .csv), process and save (as .arrow) each graph (vascular tree)
-            process_julia_graph(tree_info, pressure_distrib)
-            # load (.arrow) every graph that this tree includes, collect info that we
-            # need for the correct ODEs for the terminal part that connects all the parts of this tree
-            # together and save it in one file (as .arrow)
-            process_terminal_nodes(tree_info)
+            process_julia_graph(tree_info, pressure_distrib) 
         end
     end
 end

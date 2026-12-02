@@ -1,11 +1,12 @@
 """
     write_pressure_report(path, df, field = nothing; mesh_info = nothing, scaling = nothing,
-                          terminal_tolerance = nothing, root_condition = :flow)
+                          terminal_tolerance = nothing, root_condition = :flow, radius_fit = NaN)
 
 Write a stand-alone HTML page to `path` with the solved pressures and flows of one tree (inflow
 or outflow; outflow edges are reversed, so in both cases edges follow the blood).
-`df` is the tree table after [`solve_tree_pressures!`](@ref), i.e. with the columns
+`df` is the tree table after [`fit_tree_radii!`](@ref), i.e. with the columns
 `nodes_pressures_mmHg`, `pressure_drops_mmHg` and `pressure_flows_L_per_min`.
+`radius_fit` is the factor λ of `fit_tree_radii!` (all radii × λ so that Q = `LiverFlows` · s).
 `field` is the result of [`create_pressure_field`](@ref) (the data of `pressure_volume.vti`);
 if given, the page also shows the distribution over the mesh as three slices (xy, xz, yz)
 through the center of the mesh.
@@ -14,7 +15,7 @@ The page contains:
 - a summary: root pressure and inflow `Q` of the solution next to the prescribed values
   (`LiverPressures`, `LiverFlows` scaled to the mesh volume, see [`compute_volume_scaling`](@ref)),
   and the flow balance `Q` vs. the sum of the preterminal flows;
-- all factors of the volume scaling and the root vessel before / after scaling;
+- all scaling factors (mesh volume s, root radius k, fit λ) and the root vessel at every step;
 - the mesh: volume (L and the cube of its length unit), share of the liver and dimensions
   of its bounding box. Shown only if `mesh_info` is given: a NamedTuple with `volume_L`,
   `length_unit` (e.g. `"mm"`) and the bounding box corners `lo`, `hi` (in that unit);
@@ -23,15 +24,21 @@ The page contains:
   with the offending nodes / edges;
 - 3D views of the tree: nodes colored by pressure, edges colored by flow;
 - histograms of the node / terminal pressures and of the edge flows;
-- pressure-based flow vs. generator flow scaled to the mesh volume (`flows_scaled_L_per_min`);
-- a table of all edges (scaled radius / conductance, as used in the pressure system).
+- results vs. generator, side by side: edge flow (solved vs. `flows_scaled_L_per_min`) and
+  pressure drop (solved vs. generator flow / final conductance, see below);
+- a table of all edges (generator and final radius, final conductance, Δp and flow of both).
+
+"Generator" values: the flow the tree generator assigned to each edge (× s), i.e. without the
+terminal pressure field; its pressure drop is that flow through the same final conductances,
+Δp_gen = q_gen / c (= the generator's Poiseuille drop scaled like the tree). "Solved" values:
+q = c·(p_i − p_j) from the pressure system with fixed root and terminal pressures.
 
 Only real edges are shown (groups `other` and `preterminal`); the marginal edge `(0, root)` has
 no geometry and the terminal edges are self-loops. Plots use Plotly (loaded from a CDN), so the
 page needs internet access to render.
 """
 function write_pressure_report(path, df, field = nothing; mesh_info = nothing, scaling = nothing,
-                               terminal_tolerance = nothing, root_condition = :flow)
+                               terminal_tolerance = nothing, root_condition = :flow, radius_fit = NaN)
     # which root value was prescribed (PressureDistribution.root_condition): :flow → Q, :pressure → p₁
     fixed(prescribed) = prescribed ? "prescribed" : "reference, not prescribed"
     id = df.vascular_tree_id[1]
@@ -49,12 +56,17 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
                  if df.ODE_groups[k] in (groups.other, groups.preterminal)]
     edges = df.all_edges[edge_rows]
     edge_group = df.ODE_groups[edge_rows]
+    # solved: q = c·(p_i - p_j) of the pressure system
     edge_q = df.pressure_flows_L_per_min[edge_rows]
-    # scaled to the mesh volume (apply_volume_scaling!), the values the pressure system used
-    edge_q_gen = df.flows_scaled_L_per_min[edge_rows]
     edge_dp = df.pressure_drops_mmHg[edge_rows]
-    edge_r = df.radius_scaled_mm[edge_rows]
-    edge_c = df.conductances_scaled_L_per_mmHg_min[edge_rows]
+    # generator: flow set by the tree generator × s (not used by the pressure system), and the
+    # pressure drop of that flow through the same final conductances
+    edge_q_gen = df.flows_scaled_L_per_min[edge_rows]
+    edge_c = df.conductances_scaled_L_per_mmHg_min[edge_rows] # final (s, k, λ)
+    edge_dp_gen = edge_q_gen ./ edge_c
+    edge_r = df.radius_scaled_mm[edge_rows]                   # final (s, k, λ)
+    edge_r_gen = df.radius_mm[edge_rows]
+    edge_len = df.length_mm[edge_rows]
 
     # terminal and root nodes, for inflow and outflow trees (see get_terminal_node / get_root_node)
     is_inflow = df.is_inflow[1]
@@ -93,25 +105,32 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
             join(("node $(n): $(_format_number(p)) mmHg" for (n, p) in wrong_side), "; ")),
     ]
 
+    # root vessel: first real edge after (inflow) / before (outflow) the marginal edge
+    k_root = first(is_inflow ? df.successors[k_marginal] : df.predecessors[k_marginal])
+    r_root_given = isnothing(bc) ? NaN : LiverRadii().root_mm[id] * bc.volume_ratio^(1 / 3)
+
+    # summary: sections (title, rows), shown as cards two per row; rows are (name, value, unit)
     summary = [
-        # 1. root
-        ("Root pressure (solved)", _format_number(p_root), "mmHg"),
-        ("Root pressure (LiverPressures, $(fixed(root_condition == :pressure)))", _format_number(p_root_given), "mmHg"),
-        ("Root Q (solved)", _format_number(Q), "L/min"),
-        ("Root Q (LiverFlows · V_mesh / V_liver, $(fixed(root_condition == :flow)))", _format_number(Q_given), "L/min"),
-        # 2. tree
-        ("Median terminal pressure (solved)", _format_number(p_terminal_median), "mmHg"),
-        ("Median terminal pressure (LiverPressures, prescribed)", _format_number(p_terminal_given), "mmHg"),
-        ("Terminal pressure band (prescribed)", isnothing(bc) || isnothing(terminal_tolerance) ? "–" :
-            "$(_format_number(p_terminal_given * (1 - terminal_tolerance))) … " *
-            "$(_format_number(p_terminal_given * (1 + terminal_tolerance))) (± $(_format_number(100 * terminal_tolerance)) %)", "mmHg"),
-        ("Σ preterminal flows", _format_number(Q_terminals), "L/min"),
-        ("Terminal pressures (min … max)", "$(_format_number(minimum(terminal_p))) … $(_format_number(maximum(terminal_p)))", "mmHg"),
-        ("Nodes / edges / terminals", "$(length(node_ids)) / $(length(edges)) / $(length(terminal_nodes))", ""),
-        # 3. mesh
-        _build_mesh_rows(mesh_info, bc)...,
-        # 4. volume scaling (all factors, volume_scaling.jl)
-        _build_scaling_rows(df, bc, k_marginal)...,
+        ("Root", [
+            ("Pressure (solved)", _format_number(p_root), "mmHg"),
+            ("Pressure (LiverPressures, $(fixed(root_condition == :pressure)))", _format_number(p_root_given), "mmHg"),
+            ("Q (solved)", _format_number(Q), "L/min"),
+            ("Q (LiverFlows · s, $(fixed(root_condition == :flow)))", _format_number(Q_given), "L/min"),
+            ("Vessel radius (final)", _format_number(df.radius_scaled_mm[k_root]), "mm"),
+            ("Vessel radius (LiverRadii · s^(1/3))", _format_number(r_root_given), "mm"),
+        ]),
+        ("Terminals", [
+            ("Median pressure (solved)", _format_number(p_terminal_median), "mmHg"),
+            ("Median pressure (LiverPressures, prescribed)", _format_number(p_terminal_given), "mmHg"),
+            ("Pressure band (prescribed)", isnothing(bc) || isnothing(terminal_tolerance) ? "–" :
+                "$(_format_number(p_terminal_given * (1 - terminal_tolerance))) … " *
+                "$(_format_number(p_terminal_given * (1 + terminal_tolerance))) (± $(_format_number(100 * terminal_tolerance)) %)", "mmHg"),
+            ("Pressures (min … max)", "$(_format_number(minimum(terminal_p))) … $(_format_number(maximum(terminal_p)))", "mmHg"),
+            ("Σ preterminal flows", _format_number(Q_terminals), "L/min"),
+            ("Nodes / edges / terminals", "$(length(node_ids)) / $(length(edges)) / $(length(terminal_nodes))", ""),
+        ]),
+        ("Mesh", _build_mesh_rows(mesh_info, bc)),
+        ("Scaling factors", _build_scaling_rows(df, bc, k_root, radius_fit)),
     ]
 
     # === edge segments for the 3D plot: x1, x2, null, ... (null breaks the line between edges)
@@ -149,7 +168,9 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
               z: $(_convert_to_js(last.(node_xyz))), p: $(_convert_to_js(node_p))},
       seg: {x: $(_convert_to_js(seg_x)), y: $(_convert_to_js(seg_y)), z: $(_convert_to_js(seg_z)), q: $(_convert_to_js(seg_q))},
       edges: {i: $(_convert_to_js(first.(edges))), j: $(_convert_to_js(last.(edges))), g: $(_convert_to_js(edge_group)), q: $(_convert_to_js(edge_q)),
-              q_gen: $(_convert_to_js(edge_q_gen)), dp: $(_convert_to_js(edge_dp)), r: $(_convert_to_js(edge_r)), c: $(_convert_to_js(edge_c))},
+              q_gen: $(_convert_to_js(edge_q_gen)), dp: $(_convert_to_js(edge_dp)), dp_gen: $(_convert_to_js(edge_dp_gen)),
+              r: $(_convert_to_js(edge_r)), r_gen: $(_convert_to_js(edge_r_gen)), len: $(_convert_to_js(edge_len)),
+              c: $(_convert_to_js(edge_c))},
       terminal_p: $(_convert_to_js(terminal_p))
     };
     """
@@ -174,12 +195,16 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
         Terminal pressures follow the shape of the distribution
         (highest in the middle), mapped around the median of this tree's terminals:
         p<sub>n</sub> = p<sub>median</sub>·(1 + tolerance·ŝ<sub>n</sub>), ŝ<sub>n</sub> ∈ [−1, 1].</p>
-        <table class="summary">
+        <div class="grid summary-grid">
         """)
-        for (name, value, unit) in summary
-            println(io, "<tr><th>$(name)</th><td>$(value)</td><td>$(unit)</td></tr>")
+        for (title, rows) in summary
+            println(io, "<div class=\"card\"><h2>$(title)</h2><table class=\"summary\">")
+            for (name, value, unit) in rows
+                println(io, "<tr><th>$(name)</th><td>$(value)</td><td>$(unit)</td></tr>")
+            end
+            println(io, "</table></div>")
         end
-        println(io, "</table>\n<h2>Sign checks</h2>\n<table class=\"summary checks\">")
+        println(io, "</div>\n<h2 class=\"section\">Sign checks</h2>\n<table class=\"summary checks\">")
         for (name, n_bad, n_all, details) in checks
             status = n_bad == 0 ? "ok" : "bad"
             println(io, "<tr><th>$(name)</th><td class=\"$(status)\">$(n_bad) of $(n_all)</td>",
@@ -220,8 +245,17 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
             println(io, "</div>")
         end
         print(io, """
-        <h2 class="section">Flow from pressures vs. generator flow (scaled to the mesh volume)</h2>
-        <div class="card"><div id="q_vs_gen" class="plot"></div></div>
+        <h2 class="section">Solved vs. generator</h2>
+        <p class="note"><b>Solved</b>: q = c·(p<sub>i</sub> − p<sub>j</sub>) from the pressure system
+        (root and terminal pressures fixed, final conductances). <b>Generator</b>: the flow the tree
+        generator assigned to each edge when it grew the tree, × s (share of the liver volume); it
+        does not know the terminal pressure field. Generator Δp = generator flow / final conductance,
+        i.e. both sit in the same tree and differ only in how the flow is distributed.
+        Points on the dashed line: solved = generator.</p>
+        <div class="grid">
+          <div class="card"><h2>Edge flow</h2><div id="q_vs_gen" class="plot"></div></div>
+          <div class="card"><h2>Edge pressure drop</h2><div id="dp_vs_gen" class="plot"></div></div>
+        </div>
         <h2 class="section">Edges</h2>
         <div class="tablewrap"><table class="edges" id="edges"></table></div>
         <script>
@@ -285,33 +319,44 @@ function _build_mesh_rows(mesh_info, bc)
 end
 
 """
-    _build_scaling_rows(df, bc, k_marginal) -> Vector{Tuple{String,String,String}}
+    _build_scaling_rows(df, bc, k, λ) -> Vector{Tuple{String,String,String}}
 
-Summary rows `(name, value, unit)` with all factors of the volume scaling (`bc` from
-[`compute_volume_scaling`](@ref)) and, as a spot check, the radius / conductance of the root vessel
-before and after scaling: the real edge next to the marginal edge `k_marginal`, i.e. its
-successor in an inflow tree (marginal `(0, root)`) or its predecessor in an outflow tree
-(marginal `(root, 0)`).
+Summary rows `(name, value, unit)` with all scaling factors and, as a spot check, the root vessel
+at every step. Three factors, applied in this order:
+- s = V_mesh / V_liver (mesh volume, `bc` from [`compute_volume_scaling`](@ref)): flow × s,
+  radius × s^(1/3), conductance × s^(4/3), vessel volume × s^(2/3);
+- k = `LiverRadii` / r₀ (root radius of the generator tree r₀): radius × k, conductance × k⁴,
+  vessel volume × k²;
+- λ (fit of [`fit_tree_radii!`](@ref), solved Q = `LiverFlows` · s): radius × λ, conductance × λ⁴,
+  vessel volume × λ².
+`k` is the row of the root vessel: the real edge next to the marginal edge, i.e. its successor in
+an inflow tree (marginal `(0, root)`) or its predecessor in an outflow tree (marginal `(root, 0)`).
 """
-function _build_scaling_rows(df, bc, k_marginal)
-    isnothing(bc) && return [("Volume scaling", "–", "")]
-    ρ = bc.volume_ratio
-    # root vessel: first real edge after (inflow) / before (outflow) the marginal edge
-    neighbors = df.is_inflow[1] ? df.successors[k_marginal] : df.predecessors[k_marginal]
-    k = first(neighbors)
+function _build_scaling_rows(df, bc, k, λ)
+    isnothing(bc) && return [("Scaling", "–", "")]
+    s, k_r = bc.volume_ratio, bc.radius_ratio
+    r_gen, c_gen = df.radius_mm[k], df.conductances_L_per_mmHg_min[k]
+    steps(x, f1, f2) = "$(_format_number(x)) → $(_format_number(x * f1)) → $(_format_number(x * f1 * f2))"
     return [
-        ("Scaling: ρ = V_mesh / V_liver", _format_number(ρ), ""),
-        ("Scaling: flow × ρ", _format_number(bc.flow_factor), ""),
-        ("Scaling: radius × ρ^(1/3) (Murray)", _format_number(bc.radius_factor), ""),
-        ("Scaling: conductance × ρ^(4/3)", _format_number(bc.conductance_factor), ""),
-        ("Scaling: vessel volume × ρ^(2/3)", _format_number(bc.vessel_volume_factor), ""),
-        ("Root vessel radius (generator → scaled)",
-            "$(_format_number(df.radius_mm[k])) → $(_format_number(df.radius_scaled_mm[k]))", "mm"),
-        ("Root vessel conductance (generator → scaled)",
-            "$(_format_number(df.conductances_L_per_mmHg_min[k])) → $(_format_number(df.conductances_scaled_L_per_mmHg_min[k]))",
-            "L/(mmHg·min)"),
-        ("Root vessel flow (generator → scaled)",
-            "$(_format_number(df.flows_L_per_min[k])) → $(_format_number(df.flows_scaled_L_per_min[k]))", "L/min"),
+        ("Mesh: s = V_mesh / V_liver", _format_number(s), ""),
+        ("Mesh: flow × s, radius × s^(1/3), conductance × s^(4/3), volume × s^(2/3)",
+            join(_format_number.((bc.flow_factor, s^(1 / 3), s^(4 / 3), s^(2 / 3))), ", "), ""),
+        ("Root radius: k = LiverRadii / r₀", _format_number(k_r), ""),
+        ("Root radius: radius × k, conductance × k⁴, volume × k²",
+            join(_format_number.((k_r, k_r^4, k_r^2)), ", "), ""),
+        ("Fit to LiverFlows: λ = (Q_target / Q)^(1/4)", _format_number(λ), ""),
+        ("Fit: radius × λ, conductance × λ⁴, volume × λ²",
+            join(_format_number.((λ, λ^4, λ^2)), ", "), ""),
+        ("Total: radius / conductance / volume factor",
+            join(_format_number.((bc.radius_factor * λ, bc.conductance_factor * λ^4, bc.vessel_volume_factor * λ^2)), " / "), ""),
+        ("Root vessel radius (generator → s, k → final, λ)",
+            steps(r_gen, bc.radius_factor, λ) * " (table: $(_format_number(df.radius_scaled_mm[k])))", "mm"),
+        ("Root vessel conductance (generator → s, k → final, λ)",
+            steps(c_gen, bc.conductance_factor, λ^4) *
+            " (table: $(_format_number(df.conductances_scaled_L_per_mmHg_min[k])))", "L/(mmHg·min)"),
+        ("Root vessel flow (generator → × s → solved)",
+            "$(_format_number(df.flows_L_per_min[k])) → $(_format_number(df.flows_scaled_L_per_min[k])) → " *
+            "$(_format_number(df.pressure_flows_L_per_min[k]))", "L/min"),
     ]
 end
 
@@ -351,6 +396,9 @@ td.ok { color: #1a7f37; font-weight: 600; } td.bad, td.neg { color: #cf222e; fon
 td.details { color: var(--muted); font-size: 12px; }
 @media (prefers-color-scheme: dark) { td.ok { color: #3fb950; } td.bad, td.neg { color: #f85149; } }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; }
+.summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; margin-bottom: 16px; }
+.summary-grid table.summary { margin-bottom: 0; }
+@media (max-width: 700px) { .summary-grid { grid-template-columns: 1fr; } }
 .card { background: var(--card); border-radius: 10px; padding: 12px; min-width: 0; }
 .card.wide { grid-column: 1 / -1; }
 .plot3d { height: 460px; } .plot { height: 320px; } .plot.slice { height: 380px; }
@@ -425,21 +473,24 @@ Plotly.newPlot('hist_q', [
 ], {...base, barmode: 'overlay', xaxis: axis('flow, L/min'), yaxis: axis('count'),
     legend: {orientation: 'h', y: 1.12}, ...statLines(D.edges.q, 'x', 'all edges')}, cfg);
 
-// flow from pressures vs generator flow, with the identity line (linear axes: negative flows stay visible)
-const all = D.edges.q.concat(D.edges.q_gen).filter(v => v !== null);
-const lo = Math.min(...all), hi = Math.max(...all);
-Plotly.newPlot('q_vs_gen', [
-  {type: 'scatter', mode: 'lines', x: [lo, hi], y: [lo, hi], name: 'equal',
-   line: {color: grid, dash: 'dash'}, hoverinfo: 'skip'},
-  ...[1, 2].map(g => ({
-    type: 'scatter', mode: 'markers', name: groupName(g),
-    x: D.edges.q_gen.filter((v, k) => D.edges.g[k] === g),
-    y: D.edges.q.filter((v, k) => D.edges.g[k] === g),
-    text: D.edges.i.map((i, k) => i + ' → ' + D.edges.j[k]).filter((v, k) => D.edges.g[k] === g),
-    hovertemplate: '%{text}<br>generator %{x:.4g}<br>pressure %{y:.4g}<extra></extra>',
-    marker: {size: 7}}))
-], {...base, xaxis: axis('generator flow · ρ, L/min'), yaxis: axis('flow from pressures, L/min'),
-    legend: {orientation: 'h', y: 1.12}}, cfg);
+// solved vs generator, per group, with the identity line (linear axes: negative values stay visible)
+function vsGenerator(div, gen, solved, xTitle, yTitle) {
+  const all = solved.concat(gen).filter(v => v !== null && isFinite(v));
+  const lo = Math.min(...all), hi = Math.max(...all);
+  Plotly.newPlot(div, [
+    {type: 'scatter', mode: 'lines', x: [lo, hi], y: [lo, hi], name: 'equal',
+     line: {color: grid, dash: 'dash'}, hoverinfo: 'skip'},
+    ...[1, 2].map(g => ({
+      type: 'scatter', mode: 'markers', name: groupName(g),
+      x: gen.filter((v, k) => D.edges.g[k] === g),
+      y: solved.filter((v, k) => D.edges.g[k] === g),
+      text: D.edges.i.map((i, k) => i + ' → ' + D.edges.j[k]).filter((v, k) => D.edges.g[k] === g),
+      hovertemplate: '%{text}<br>generator %{x:.4g}<br>solved %{y:.4g}<extra></extra>',
+      marker: {size: 7}}))
+  ], {...base, xaxis: axis(xTitle), yaxis: axis(yTitle), legend: {orientation: 'h', y: 1.12}}, cfg);
+}
+vsGenerator('q_vs_gen', D.edges.q_gen, D.edges.q, 'generator flow · s, L/min', 'solved flow, L/min');
+vsGenerator('dp_vs_gen', D.edges.dp_gen, D.edges.dp, 'generator Δp (q_gen / c), mmHg', 'solved Δp, mmHg');
 
 // terminals: histograms and values vs distance from the center
 const termText = D.terminal_ids.map(n => 'node ' + n);
@@ -471,9 +522,11 @@ D.slices.forEach(s => {
 
 // sortable edge table
 const cols = [['edge', k => D.edges.i[k] + ' → ' + D.edges.j[k]], ['group', k => groupName(D.edges.g[k])],
-  ['radius (scaled), mm', k => D.edges.r[k]], ['conductance (scaled), L/(mmHg·min)', k => D.edges.c[k]],
-  ['Δp, mmHg', k => D.edges.dp[k]], ['flow, L/min', k => D.edges.q[k]],
-  ['generator flow · ρ, L/min', k => D.edges.q_gen[k]]];
+  ['length, mm', k => D.edges.len[k]],
+  ['radius generator, mm', k => D.edges.r_gen[k]], ['radius final (s, k, λ), mm', k => D.edges.r[k]],
+  ['conductance final, L/(mmHg·min)', k => D.edges.c[k]],
+  ['Δp solved, mmHg', k => D.edges.dp[k]], ['Δp generator, mmHg', k => D.edges.dp_gen[k]],
+  ['flow solved, L/min', k => D.edges.q[k]], ['flow generator · s, L/min', k => D.edges.q_gen[k]]];
 let order = D.edges.i.map((_, k) => k), sortCol = -1, asc = true;
 function renderTable() {
   const t = document.getElementById('edges');

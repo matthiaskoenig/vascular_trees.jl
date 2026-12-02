@@ -1,4 +1,56 @@
-function solve_tree_pressures!(df, mesh, pressure_distrib, scaling, reach)
+"""
+    fit_tree_radii!(df, mesh, pressure_distrib, scaling, reach; tol = 1e-8) -> (df, λ)
+
+Solve the pressures of one tree and scale its radii so that the solved root flow equals the
+ground truth `scaling.Q_root_L_per_min` (`LiverFlows` · s). Needs `root_condition = :pressure`
+(p_root and terminal pressures fixed, Q is a result of the system).
+
+1. solve the pressure system → root flow Q;
+2. scale all radii of the real edges (groups `other`, `preterminal`) by λ = (Q_target / Q)^(1/4):
+   at fixed pressures the system is linear in the conductances (c ∝ r⁴), so Q scales by λ⁴ and
+   hits Q_target in one step. Radius ratios (Murray, from the generator) are kept; conductances
+   and vessel volumes are recomputed from the new radii;
+3. solve again, so the table holds the pressures and flows of the final radii, and check
+   |Q - Q_target| / Q_target < `tol`.
+
+The root radius is a result (logged next to `LiverRadii` · s^(1/3)). Returns the table and the
+fit factor λ (shown in the pressure report).
+
+A Murray redistribution r_k ∝ ∛q_k at fixed pressures is NOT used: it is unstable
+(sibling branches: r' ∝ r^(4/3), the weaker branch shrinks to 0 and the matrix becomes singular).
+"""
+function fit_tree_radii!(df, mesh, pressure_distrib, scaling, reach; tol = 1e-8)
+    id = df.vascular_tree_id[1]
+    pressure_distrib.root_condition == :pressure ||
+        error("Tree $(id): fit_tree_radii! needs root_condition = :pressure (with :flow, Q is prescribed " *
+              "and always equals Q_root, so there is nothing to fit)")
+    Q_target = scaling.Q_root_L_per_min
+    # real edges only: marginal and terminal self-edges have length 0 and keep their values
+    edges = findall(g -> g == groups.other || g == groups.preterminal, df.ODE_groups)
+
+    _, Q = solve_tree_pressures!(df, mesh, pressure_distrib, scaling, reach)
+    λ = (Q_target / Q)^(1 / 4)
+    set_radii!(df, edges, df.radius_scaled_mm[edges] .* λ)
+
+    _, Q = solve_tree_pressures!(df, mesh, pressure_distrib, scaling, reach; verbose = false)
+    dQ = abs(Q - Q_target) / Q_target
+    dQ < tol || error("Tree $(id): Q = $(Q) L/min after radius scaling, target $(Q_target) " *
+                      "(rel. error $(dQ))")
+
+    n_back = count(<(0), df.pressure_flows_L_per_min[edges])
+    n_back > 0 && @warn "Tree $(id): $(n_back) edges with backflow (set by the terminal pressures)"
+
+    # root edge: the single neighbor of the marginal edge
+    k = findfirst(==(groups.marginal), df.ODE_groups)
+    root_edge = (df.is_inflow[1] ? df.successors[k] : df.predecessors[k])[1]
+    @info "Tree $(id): radii × λ = $(round(λ; sigdigits = 4)), Q = $(Q) L/min (target $(Q_target)), " *
+        "r_root = $(round(df.radius_scaled_mm[root_edge]; sigdigits = 4)) mm " *
+        "(LiverRadii · s^(1/3): $(round(LiverRadii().root_mm[id] * scaling.volume_ratio^(1 / 3); sigdigits = 4)) mm)"
+    return λ
+end
+
+
+function solve_tree_pressures!(df, mesh, pressure_distrib, scaling, reach; verbose = false)
     id = df.vascular_tree_id[1] # tree id, e.g. "A"
     hasproperty(df, :conductances_scaled_L_per_mmHg_min) ||
         error("Tree $(id) is not scaled to the mesh volume, call apply_volume_scaling! first")
@@ -6,7 +58,7 @@ function solve_tree_pressures!(df, mesh, pressure_distrib, scaling, reach)
     root_condition = pressure_distrib.root_condition
     fixed_root = root_condition == :flow ? "Q_root = $(scaling.Q_root_L_per_min) L/min" :
                                            "p_root = $(scaling.p_root_mmHg) mmHg"
-    @info "Tree $(id): mesh = $(round(100 * scaling.volume_ratio; sigdigits = 3)) % of the liver volume, " *
+    verbose && @info "Tree $(id): mesh = $(round(100 * scaling.volume_ratio; sigdigits = 3)) % of the liver volume, " *
         "fixed: $(fixed_root), terminal p = $(scaling.p_terminal_mmHg) ± " *
         "$(100 * pressure_distrib.terminal_tolerance) % mmHg"
 
@@ -47,7 +99,7 @@ function solve_tree_pressures!(df, mesh, pressure_distrib, scaling, reach)
     f = create_distribution_shape(mesh, pressure_distrib, reach) # same curve as in the .vti (same reach)
     t_values = [f(collect(c)) for c in t_coords]
     t_targets = compute_terminal_pressures(t_values, scaling.p_terminal_mmHg, pressure_distrib.terminal_tolerance)
-    @info "Tree $(id): terminal pressures $(round(minimum(t_targets); sigdigits = 4)) … " *
+    verbose && @info "Tree $(id): terminal pressures $(round(minimum(t_targets); sigdigits = 4)) … " *
         "$(round(maximum(t_targets); sigdigits = 4)) mmHg ($(length(t_targets)) terminals)"
 
     # extra unknown (Q) goes right after the node pressure columns 1:n_pressure_cols
@@ -98,12 +150,12 @@ function solve_tree_pressures!(df, mesh, pressure_distrib, scaling, reach)
     # Build the matrix in one step. Entries with the same (row, col) are summed,
     # e.g. the shared node gets -c_k - Σ c_s from several pushed entries.
     coefficients = sparse(rows_compact, cols_compact, values, n_rows_compact, n_cols_compact)
-    @info "Pressure system: $(n_rows_compact) equations * $(n_cols_compact) unknowns " *
+    verbose && @info "Pressure system: $(n_rows_compact) equations * $(n_cols_compact) unknowns " *
         "(removed $(n_rows - n_rows_compact) empty rows, $(n_cols - n_cols_compact) empty columns)"
     # square sparse system: `\` factorizes with UMFPACK (SparseArrays), throws if singular
     solution = coefficients \ right_side_compact
     pressure_by_unknown = Dict(zip(unknowns, solution)) # e.g. "p3_A" => 52.1, "QA" => ...
-    @info "Tree $(id) ($(root_condition) fixed): p_root = $(pressure_by_unknown["p$(root)_$(id)"]) mmHg " *
+    verbose && @info "Tree $(id) ($(root_condition) fixed): p_root = $(pressure_by_unknown["p$(root)_$(id)"]) mmHg " *
         "(LiverPressures: $(scaling.p_root_mmHg)), Q = $(pressure_by_unknown["Q$(id)"]) L/min " *
         "(LiverFlows · ρ: $(scaling.Q_root_L_per_min))"
 
@@ -111,7 +163,7 @@ function solve_tree_pressures!(df, mesh, pressure_distrib, scaling, reach)
     df.nodes_pressures_mmHg = collect_node_pressures(df, pressure_by_unknown)       # one per node, as nodes_ids
     df.pressure_drops_mmHg = compute_edge_pressure_drops(df, df.nodes_pressures_mmHg) # one per edge, as all_edges
     df.pressure_flows_L_per_min = compute_edge_flows(df, df.pressure_drops_mmHg, pressure_by_unknown)
-    return df
+    return df, pressure_by_unknown["Q$(id)"]
 end
 
 """
@@ -183,4 +235,20 @@ function compute_edge_flows(df, drops::AbstractVector{Float64}, pressure_by_unkn
         flows[k] = get(pressure_by_unknown, "Q$(tree_id)", NaN)
     end
     return flows
+end
+
+
+"""
+    set_radii!(df, edges, radii)
+
+Set `radius_scaled_mm` of the rows `edges` to `radii` and recompute their
+`conductances_scaled_L_per_mmHg_min` (π d⁴ / (128 μ l)) and `volumes_scaled_L` (π r² l).
+"""
+function set_radii!(df, edges, radii)
+    lengths = df.length_mm[edges]
+    df.radius_scaled_mm[edges] .= radii
+    df.conductances_scaled_L_per_mmHg_min[edges] .=
+        compute_hydraulic_conductance.(2 .* radii, lengths) .*
+        (PA_PER_MMHG * S_PER_MIN / MM3_PER_L) # mm³/(Pa·s) → L/(mmHg·min)
+    df.volumes_scaled_L[edges] .= π .* radii .^ 2 .* lengths ./ MM3_PER_L  # mm³ → L
 end

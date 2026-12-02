@@ -41,6 +41,10 @@ function process_julia_graph(tree_info, pressure_distrib)
     for vascular_tree ∈ tree_info.vascular_trees
         process_individual_tree(tree_info.GRAPH_DIR, vascular_tree, pressure_distrib, field, mesh_info)
     end
+    # load (.arrow) every graph that this tree includes, collect info that we
+    # need for the correct ODEs for the terminal part that connects all the parts of this tree
+    # together and save it in one file (as .arrow)
+    process_terminal_nodes(tree_info, mesh_info.volume_L)
 end
 
 """
@@ -68,10 +72,11 @@ function process_individual_tree(GRAPH_DIR::String, vascular_tree::String, press
     apply_volume_scaling!(graph_df, scaling)
 
     # pressures and flows of every tree (inflow and outflow), with an HTML report
-    solve_tree_pressures!(graph_df, mesh_info.mesh, pressure_distrib, scaling, mesh_info.reach)
+    # radii scaled uniformly by λ so that the solved root flow equals LiverFlows · s
+    λ = fit_tree_radii!(graph_df, mesh_info.mesh, pressure_distrib, scaling, mesh_info.reach)
     write_pressure_report(joinpath(GRAPH_DIR, "reports", "pressure_report_$(vascular_tree).html"), graph_df, field;
         mesh_info = mesh_info, scaling = scaling, terminal_tolerance = pressure_distrib.terminal_tolerance,
-        root_condition = pressure_distrib.root_condition)
+        root_condition = pressure_distrib.root_condition, radius_fit = λ)
 
     mkpath(joinpath(GRAPH_DIR, "graphs"))
     save_as_arrow(graph_df, joinpath(GRAPH_DIR, "graphs/$(vascular_tree).arrow"))

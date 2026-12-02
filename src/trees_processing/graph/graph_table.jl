@@ -73,6 +73,7 @@ function build_arrow_df(
         start_edge = get_extended_vector(graph_info.start_edge, df_length),
         preterminal_edges = get_extended_vector(graph_info.preterminal_edges, df_length),
         radius_mm = edges_df.radius_mm,
+        length_mm = edges_df.length_mm,
         flows_L_per_min = edges_df.flows_L_per_min,
         volumes_L = edges_df.volumes_L,
         conductances_L_per_mmHg_min = edges_df.conductances_L_per_mmHg_min,

@@ -30,7 +30,7 @@ terminal node information with [`build_tnodes_table`](@ref), and save it to
 `tree_info` must provide `GRAPH_DIR`, `vascular_trees` and `tree_components`
 (with the keys `:inflow_trees` and `:outflow_trees`).
 """
-function process_terminal_nodes(tree_info)
+function process_terminal_nodes(tree_info, mesh_volume)
     @info "Processing terminal nodes..."
 
     # tree name => its table; the order of the output rows comes from
@@ -39,7 +39,7 @@ function process_terminal_nodes(tree_info)
     # load the tables of all trees (graphs) that belong to this tree configuration
     collect_graphs_information!(graphs, tree_info)
 
-    tnodes_info_df = build_tnodes_table(graphs, tree_info)
+    tnodes_info_df = build_tnodes_table(graphs, tree_info, mesh_volume)
     save_as_arrow(tnodes_info_df, joinpath(tree_info.GRAPH_DIR, "graphs/T.arrow"))
     # CSV.write(joinpath(tree_info.GRAPH_DIR, "graphs/T.csv"),tnodes_info_df)
 end
@@ -68,7 +68,7 @@ function collect_graphs_information!(graphs::Dict{String,DataFrame}, tree_info)
                 :all_edges,
                 :terminal_edges,
                 :preterminal_edges,
-                :flows_L_per_min,
+                :pressure_flows_L_per_min,
                 :species_ids,
                 :flow_ids,
                 :ODE_groups,
@@ -105,7 +105,8 @@ is not found keeps the coordinates `(0.0, 0.0, 0.0)` and the tree id `""`.
 """
 function build_tnodes_table(
     graphs::Dict{String,DataFrame},
-    tree_info
+    tree_info,
+    mesh_volume
 )::DataFrame
     @info "Preparation steps"
     # === Table sizes, needed to preallocate the arrays below
@@ -140,7 +141,7 @@ function build_tnodes_table(
         if is_inflow
             # each inflow tree gets its own row with flows, flow ids and species ids
             flow_values[k_inflow, :] .=
-                selection_from_df(graph, (preterminal, :flows_L_per_min))
+                selection_from_df(graph, (preterminal, :pressure_flows_L_per_min))
             flow_ids[k_inflow, :] .= selection_from_df(
                 graph,
                 (preterminal, :flow_ids),
@@ -151,7 +152,7 @@ function build_tnodes_table(
             )
             k_inflow += 1
         else
-            flow_values[1, :] .+= selection_from_df(graph, (preterminal, :flows_L_per_min))
+            flow_values[1, :] .+= selection_from_df(graph, (preterminal, :pressure_flows_L_per_min))
         end
 
         tree_name = tree_id #graph[1, :vascular_tree_id]
@@ -173,7 +174,8 @@ function build_tnodes_table(
         species_affiliations, 
         flow_ids, 
         flow_values, 
-        n_terminals
+        n_terminals,
+        mesh_volume
     )
     return tnodes_info_df
 end
@@ -227,7 +229,7 @@ end
 
 """
     assemble_tnodes_table(species_ids, species_coordinates, species_affiliations,
-        flow_ids, flow_values, n_terminals) -> DataFrame
+        flow_ids, flow_values, n_terminals, mesh_volume) -> DataFrame
 
 Convert the blocks filled by [`build_tnodes_table`](@ref) into the output table:
 one row per terminal, every column has one concrete type (no `Any`).
@@ -253,13 +255,13 @@ To get a block back in its `rows * n_terminals` form:
 `permutedims(Matrix(df[:, r"^coordinates_"]))`.
 """
 function assemble_tnodes_table(species_ids, species_coordinates, species_affiliations,
-                            flow_ids, flow_values, n_terminals)
+                            flow_ids, flow_values, n_terminals, mesh_volume)
     return hcat(
         block_to_df(species_ids, "species_id"),          # species_id_1 = T_k, then inflow species
         block_to_df(species_coordinates, "coordinates"), # one column per tree
         block_to_df(species_affiliations, "affiliation"),
         block_to_df(flow_ids, "flow_id"),                # flow_id_1 = "Outflow"
         block_to_df(flow_values, "flow_value_L_per_min"), # flow_value_L_per_min_1 = summed outflow
-        DataFrame(volume_L = fill(volume_geometry / n_terminals, n_terminals))
+        DataFrame(volume_L = fill(mesh_volume / n_terminals, n_terminals))
     )
 end
