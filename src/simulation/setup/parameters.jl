@@ -94,7 +94,7 @@ module ODEparameters
         get_terminal_parameters(ARROW_PATH, flow_scaling_factor) -> TerminalParameters
 
     Parameters of the terminal nodes from `T.arrow` (one row per terminal, see
-    `assemble_tnodes_table`). The `species_id_*` and `flow_value_L_per_min_*` columns are put back
+    `assemble_tnodes_table`). The `species_id_*` and `pressure_flows_L_per_min*` columns are put back
     into `(n_inflow+1) * n_terminals` blocks: row 1 = terminal / summed outflow, then one row per
     inflow tree. `volumes` is the volume of one terminal [L] (the same for all terminals, column
     `volume_L`).
@@ -105,8 +105,8 @@ module ODEparameters
             ; id = "T",
             # columns species_id_1..k → rows of a (n_inflow+1) * n_terminals block
             species_ids = permutedims(Matrix{String}(tnodes_df[:, r"^species_id_"])),
-            flow_values = permutedims(Matrix{Float64}(tnodes_df[:, r"^flow_value_L_per_min_"])) .* flow_scaling_factor,
-            volumes = tnodes_df.volumes_scaled_L[1]
+            flow_values = permutedims(Matrix{Float64}(tnodes_df[:, r"^pressure_flows_L_per_min"])) .* flow_scaling_factor,
+            volumes = tnodes_df.volume_L[1]
         )
 
         return p
