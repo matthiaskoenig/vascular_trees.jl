@@ -25,8 +25,9 @@ The page contains:
 - sign checks: number of negative node pressures, negative edge flows (backflow) and
   terminals on the wrong side of the root pressure (inflow: above it, outflow: below it),
   with the offending nodes / edges;
-- 3D views of the tree: nodes colored by pressure, edges colored by flow;
-- histograms of the node / terminal pressures and of the edge flows;
+- 3D views of the tree: nodes colored by pressure, edges colored by flow (log10|Q|, Turbo palette;
+  a button switches to a linear scale; edges with backflow are drawn on top as red dashed lines);
+- histograms of the node / terminal pressures and of the edge flows (|Q| on a log axis, backflow in red);
 - results vs. generator, side by side: edge flow (solved vs. `flows_scaled_L_per_min`) and
   pressure drop (solved vs. generator flow / final conductance, see below);
 - a table of all edges (generator and final radius, final conductance, Δp and flow of both).
@@ -151,14 +152,29 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
         ("Scaling factors", _build_scaling_rows(df, bc, k_root, radius_fit)),
     ]
 
+    # === flows on a log scale: they span several orders of magnitude (root ≫ preterminal edges), on a
+    # linear color scale almost all edges get the same color. log10|Q|, with |Q| = 0 raised to the
+    # smallest non-zero |Q| of the tree (no -Inf); the sign stays in edge_q (hover, backflow trace)
+    q_floor = minimum((abs(q) for q in edge_q if isfinite(q) && q != 0); init = 1e-12)
+    edge_logq = [isfinite(q) ? log10(max(abs(q), q_floor)) : NaN for q in edge_q]
+
     # === edge segments for the 3D plot: x1, x2, null, ... (null breaks the line between edges)
-    seg_x, seg_y, seg_z, seg_q = Any[], Any[], Any[], Any[]
-    for (e, q) in zip(edges, edge_q)
+    seg_x, seg_y, seg_z, seg_q, seg_logq = Any[], Any[], Any[], Any[], Any[]
+    # edges with backflow (Q < 0), drawn once more on top in red
+    back_x, back_y, back_z, back_q = Any[], Any[], Any[], Any[]
+    for (e, q, lq) in zip(edges, edge_q, edge_logq)
         a, b = coord_by_node[e[1]], coord_by_node[e[2]]
         append!(seg_x, (a[1], b[1], missing))
         append!(seg_y, (a[2], b[2], missing))
         append!(seg_z, (a[3], b[3], missing))
         append!(seg_q, (q, q, q))
+        append!(seg_logq, (lq, lq, lq))
+        if q < 0
+            append!(back_x, (a[1], b[1], missing))
+            append!(back_y, (a[2], b[2], missing))
+            append!(back_z, (a[3], b[3], missing))
+            append!(back_q, (q, q, q))
+        end
     end
 
     # === distribution over the mesh (data of pressure_volume.vti): slices through the center
@@ -184,8 +200,11 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
       id: $(_convert_to_js(id)),
       nodes: {id: $(_convert_to_js(node_ids)), x: $(_convert_to_js(first.(node_xyz))), y: $(_convert_to_js(getindex.(node_xyz, 2))),
               z: $(_convert_to_js(last.(node_xyz))), p: $(_convert_to_js(node_p))},
-      seg: {x: $(_convert_to_js(seg_x)), y: $(_convert_to_js(seg_y)), z: $(_convert_to_js(seg_z)), q: $(_convert_to_js(seg_q))},
+      seg: {x: $(_convert_to_js(seg_x)), y: $(_convert_to_js(seg_y)), z: $(_convert_to_js(seg_z)), q: $(_convert_to_js(seg_q)),
+            logq: $(_convert_to_js(seg_logq))},
+      back: {x: $(_convert_to_js(back_x)), y: $(_convert_to_js(back_y)), z: $(_convert_to_js(back_z)), q: $(_convert_to_js(back_q))},
       edges: {i: $(_convert_to_js(first.(edges))), j: $(_convert_to_js(last.(edges))), g: $(_convert_to_js(edge_group)), q: $(_convert_to_js(edge_q)),
+              logq: $(_convert_to_js(edge_logq)),
               q_gen: $(_convert_to_js(edge_q_gen)), dp: $(_convert_to_js(edge_dp)), dp_gen: $(_convert_to_js(edge_dp_gen)),
               r: $(_convert_to_js(edge_r)), r_gen: $(_convert_to_js(edge_r_gen)), len: $(_convert_to_js(edge_len)),
               c: $(_convert_to_js(edge_c))},
@@ -447,18 +466,19 @@ function stats(v) {
 }
 // mean and median of v as dashed lines with labels: dir 'x' = vertical lines (histograms),
 // dir 'y' = horizontal lines (values vs distance); scope is added to the label, e.g. 'all nodes'
-function statLines(v, dir, scope = '') {
+// label(val) formats the shown value; meanName names the mean (e.g. 'geom. mean' for log10 values)
+function statLines(v, dir, scope = '', label = fmt, meanName = 'mean') {
   const st = stats(v), suffix = scope ? ' (' + scope + ')' : '';
-  const lines = [['mean', st.mean, '#d62728', 'dash'], ['median', st.median, '#2ca02c', 'dot']];
+  const lines = [[meanName, st.mean, '#d62728', 'dash'], ['median', st.median, '#2ca02c', 'dot']];
   return {
     shapes: lines.map(([, val, color, dash]) => dir === 'x'
       ? {type: 'line', xref: 'x', yref: 'paper', x0: val, x1: val, y0: 0, y1: 1, line: {color, dash, width: 2}}
       : {type: 'line', xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: val, y1: val, line: {color, dash, width: 2}}),
     annotations: lines.map(([name, val, color], k) => dir === 'x'
       ? {xref: 'x', yref: 'paper', x: val, y: 1 - 0.1 * k, xanchor: 'left', yanchor: 'top', showarrow: false,
-         text: ' ' + name + suffix + ' ' + fmt(val), font: {color, size: 11}}
+         text: ' ' + name + suffix + ' ' + label(val), font: {color, size: 11}}
       : {xref: 'paper', yref: 'y', x: 1, y: val, xanchor: 'right', yanchor: k ? 'top' : 'bottom', showarrow: false,
-         text: name + suffix + ' ' + fmt(val), font: {color, size: 11}})
+         text: name + suffix + ' ' + label(val), font: {color, size: 11}})
   };
 }
 
@@ -472,12 +492,38 @@ Plotly.newPlot('tree_p', [
    hoverinfo: 'text', showlegend: false}
 ], {...base, margin: {l: 0, r: 0, t: 0, b: 0}, scene}, cfg);
 
-// 3D: edges colored by flow
-Plotly.newPlot('tree_q', [
+// flows on a log scale: ticks at whole decades, labelled in L/min
+const finite = v => v.filter(x => x !== null && isFinite(x));
+const qLog = finite(D.edges.logq), qLin = finite(D.edges.q);
+// (+ 0: Math.ceil(-0.5) is -0)
+const logLo = Math.floor(Math.min(...qLog)) + 0, logHi = Math.max(Math.ceil(Math.max(...qLog)) + 0, logLo + 1);
+const decades = Array.from({length: logHi - logLo + 1}, (_, k) => logLo + k);
+const decadeText = e => (e >= -2 && e <= 2) ? String(Number((10 ** e).toPrecision(1))) : '1e' + e;
+const logLabel = v => fmt(10 ** v);
+
+// 3D: edges colored by flow; log10|Q| (default) or Q (button), backflow on top in red
+const logColor = {'line.color': [D.seg.logq], 'line.cmin': [logLo], 'line.cmax': [logHi],
+  'line.colorbar.tickmode': ['array'], 'line.colorbar.tickvals': [decades],
+  'line.colorbar.ticktext': [decades.map(decadeText)], 'line.colorbar.title.text': ['L/min (log scale)']};
+const linColor = {'line.color': [D.seg.q], 'line.cmin': [Math.min(...qLin)], 'line.cmax': [Math.max(...qLin)],
+  'line.colorbar.tickmode': ['auto'], 'line.colorbar.title.text': ['L/min']};
+const flowTraces = [
   {type: 'scatter3d', mode: 'lines', x: D.seg.x, y: D.seg.y, z: D.seg.z,
-   line: {color: D.seg.q, colorscale: 'Plasma', width: 6, colorbar: {title: {text: 'L/min'}}},
+   line: {color: D.seg.logq, colorscale: 'Turbo', cmin: logLo, cmax: logHi, width: 6,
+          colorbar: {title: {text: 'L/min (log scale)'}, tickmode: 'array', tickvals: decades,
+                     ticktext: decades.map(decadeText)}},
    text: D.seg.q.map(q => 'Q = ' + fmt(q) + ' L/min'), hoverinfo: 'text', showlegend: false}
-], {...base, margin: {l: 0, r: 0, t: 0, b: 0}, scene}, cfg);
+];
+if (D.back.x.length) flowTraces.push(
+  {type: 'scatter3d', mode: 'lines', x: D.back.x, y: D.back.y, z: D.back.z, name: 'backflow (Q < 0)',
+   line: {color: '#d62728', width: 9, dash: 'dash'},
+   text: D.back.q.map(q => 'backflow: Q = ' + fmt(q) + ' L/min'), hoverinfo: 'text', showlegend: true});
+Plotly.newPlot('tree_q', flowTraces, {...base, margin: {l: 0, r: 0, t: 30, b: 0}, scene,
+  legend: {x: 0, y: 1, bgcolor: 'rgba(0,0,0,0)'},
+  updatemenus: [{type: 'buttons', direction: 'right', x: 1, xanchor: 'right', y: 1.08, yanchor: 'top',
+    showactive: true, active: 0, bgcolor: 'rgba(0,0,0,0)', font: {color: fg, size: 11},
+    buttons: [{label: 'log', method: 'restyle', args: [logColor, [0]]},
+              {label: 'linear', method: 'restyle', args: [linColor, [0]]}]}]}, cfg);
 
 // histograms
 Plotly.newPlot('hist_p', [
@@ -485,11 +531,21 @@ Plotly.newPlot('hist_p', [
   {type: 'histogram', x: D.terminal_p, name: 'terminal nodes', opacity: 0.8}
 ], {...base, barmode: 'overlay', xaxis: axis('pressure, mmHg'), yaxis: axis('count'),
     legend: {orientation: 'h', y: 1.12}, ...statLines(D.nodes.p, 'x', 'all nodes')}, cfg);
-Plotly.newPlot('hist_q', [
-  {type: 'histogram', x: D.edges.q.filter((q, k) => D.edges.g[k] === 1), name: 'other', opacity: 0.6},
-  {type: 'histogram', x: D.edges.q.filter((q, k) => D.edges.g[k] === 2), name: 'preterminal', opacity: 0.8}
-], {...base, barmode: 'overlay', xaxis: axis('flow, L/min'), yaxis: axis('count'),
-    legend: {orientation: 'h', y: 1.12}, ...statLines(D.edges.q, 'x', 'all edges')}, cfg);
+// |Q| on a log axis: histogram of log10|Q| (equal bins per decade), ticks labelled in L/min;
+// mean of log10|Q| = geometric mean of |Q|
+const histBins = {start: logLo, end: logHi, size: (logHi - logLo) / 40};
+const flowHist = [
+  {type: 'histogram', x: D.edges.logq.filter((q, k) => D.edges.g[k] === 1), name: 'other', opacity: 0.6, xbins: histBins},
+  {type: 'histogram', x: D.edges.logq.filter((q, k) => D.edges.g[k] === 2), name: 'preterminal', opacity: 0.8, xbins: histBins}
+];
+const backLog = D.edges.logq.filter((q, k) => D.edges.q[k] < 0);
+if (backLog.length) flowHist.push(
+  {type: 'histogram', x: backLog, name: 'backflow (Q < 0)', opacity: 0.9, xbins: histBins, marker: {color: '#d62728'}});
+Plotly.newPlot('hist_q', flowHist,
+  {...base, barmode: 'overlay',
+   xaxis: {...axis('|flow|, L/min (log scale)'), tickmode: 'array', tickvals: decades, ticktext: decades.map(decadeText)},
+   yaxis: axis('count'), legend: {orientation: 'h', y: 1.12},
+   ...statLines(D.edges.logq, 'x', 'all edges', logLabel, 'geom. mean')}, cfg);
 
 // solved vs generator, per group, with the identity line (linear axes: negative values stay visible)
 function vsGenerator(div, gen, solved, xTitle, yTitle) {
