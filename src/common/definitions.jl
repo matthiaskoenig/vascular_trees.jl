@@ -192,7 +192,8 @@ module Definitions
 
     """
     PressureDistribution(; id = :gaussian, length_scale = nothing, cv = 0.5, terminal_tolerance = 0.2,
-                           root_condition = :flow, peak_position = :center)
+                           root_condition = :pressure, peak_position = :center,
+                           terminal_method = :fixed, min_pressure_drop_mmHg = 1e-3)
 
     Terminal pressure distribution over the mesh. Its shape is 1 at the center, decaying with the
     distance from it; only the shape is used: per tree, the terminal pressures are mapped into the
@@ -215,6 +216,16 @@ module Definitions
       - `:flow`: the inflow Q = `LiverFlows` scaled to the mesh volume; the root pressure is a result;
       - `:pressure`: the root pressure p₁ = `LiverPressures().root_mmHg`; the inflow Q is a result.
     - `peak_position`: only `:center` is supported.
+    - `terminal_method`: how the terminal pressures of the pressure system are set:
+      - `:fixed`: every terminal at its distribution value `p_target` (the values mapped into the band);
+        edges may get backflow (flow against their direction) if neighbouring terminals differ too much;
+      - `:lp_l1`: the distribution values are kept where possible; if the `:fixed` solution has an edge
+        with `p_i - p_j < min_pressure_drop_mmHg`, the terminal pressures are chosen by a linear program:
+        minimal Σ |p_t - p_target_t| (L1, few terminals move), all terminals within the shared band
+        `terminal_mmHg · (1 ± terminal_tolerance)`, and `p_i - p_j ≥ min_pressure_drop_mmHg` on every
+        real edge, i.e. no backflow (see `choose_terminal_pressures_l1`).
+    - `min_pressure_drop_mmHg`: `:lp_l1` only, smallest allowed pressure drop `p_i - p_j` (mmHg) along
+      every real edge (groups `other`, `preterminal`); `> 0` also excludes edges without flow.
     """
     @with_kw struct PressureDistribution
         id::Symbol = :gaussian
@@ -223,11 +234,15 @@ module Definitions
         terminal_tolerance::Float64 = 0.2                 # terminal pressures in median · (1 ± tolerance)
         root_condition::Symbol = :pressure                    # :flow (fix Q_in) or :pressure (fix p₁)
         peak_position::Symbol = :center
+        terminal_method::Symbol = :fixed                  # :fixed (distribution values) or :lp_l1
+        min_pressure_drop_mmHg::Float64 = 1e-3            # :lp_l1 only, smallest p_i - p_j per edge
         @assert id in (:gaussian, :log_normal) "id must be :gaussian or :log_normal"
         @assert root_condition in (:flow, :pressure) "root_condition must be :flow or :pressure"
         @assert isnothing(length_scale) || length_scale > 0 "length_scale must be > 0"
         @assert cv > 0 "cv must be > 0"
         @assert terminal_tolerance >= 0 "terminal_tolerance must be >= 0"
         @assert peak_position == :center "only peak_position = :center is supported"
+        @assert terminal_method in (:fixed, :lp_l1) "terminal_method must be :fixed or :lp_l1"
+        @assert min_pressure_drop_mmHg >= 0 "min_pressure_drop_mmHg must be >= 0"
     end
 end

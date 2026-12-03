@@ -1,17 +1,20 @@
 """
-    jac_prototype(p) -> SparseMatrixCSC
+    jac_prototype(p, independent_simulation = false) -> SparseMatrixCSC
 
 Sparsity pattern of `jac!` (values zero), built from (row, col) pairs in one `sparse` call.
 Assigning entries one by one into a `SparseMatrixCSC` shifts all later entries, O(n · nnz).
 The diagonal is always stored (CVODE builds I - γJ in place of J, see `subsystem_problem`).
+
+With `independent_simulation` the terminal elements of an inflow tree are integrated
+(see `jf_ind_inflow!`), so the preterminal columns also get their `(terminal, preterminal)` entries.
 """
-function jac_prototype(p::VascularTreeParameters)
+function jac_prototype(p::VascularTreeParameters, independent_simulation::Bool = false)
     n = length(p.ODE_groups)
     rows, cols = collect(1:n), collect(1:n)
     post_idx, post_off = p.successors_idx, p.successors_offset
     for (ke, group) in enumerate(p.ODE_groups)
-        # columns with (post, ke) entries: inflow group 1; outflow groups 1, 2, 3
-        has_post = p.is_inflow ? group == 1 : group != 0
+        # columns with (post, ke) entries: inflow group 1 (and 2 if independent); outflow groups 1, 2, 3
+        has_post = p.is_inflow ? (group == 1 || (independent_simulation && group == 2)) : group != 0
         has_post || continue
         for k in post_off[ke]:post_off[ke+1]-1
             push!(rows, post_idx[k]); push!(cols, ke)
@@ -34,28 +37,29 @@ function jac_prototype(p::TerminalParameters)
 end
 
 """
-    jac!(J, p::VascularTreeParameters)
+    jac!(J, p::VascularTreeParameters, independent_simulation = false)
 
-Fill `J` with the Jacobian of `jf_dxdt!` of a vascular tree (`jac_inflow!` or `jac_outflow!`).
+Fill `J` with the Jacobian of `jf_dxdt!` of a vascular tree (`jac_inflow!` or `jac_outflow!`);
+with `independent_simulation`, the Jacobian of `jf_ind_inflow!` (inflow trees only).
 
 Every stored entry of `J` is written, the structural zeros included: the solver does not use
 the values of `jac_prototype`, only its sparsity pattern (DiffEqBase replaces the prototype
 by `similar(jac_prototype)`, whose values are uninitialized), so an entry that is not written
 here would hold random memory.
 """
-function jac!(J::SparseArrays.SparseMatrixCSC, p::VascularTreeParameters)
+function jac!(J::SparseArrays.SparseMatrixCSC, p::VascularTreeParameters, independent_simulation::Bool = false)
     fill!(nonzeros(J), 0.0)
     if p.is_inflow
-        jac_inflow!(J, p)
+        jac_inflow!(J, p, independent_simulation)
     else
         jac_outflow!(J, p)
     end
 end
 
 """
-    jac_inflow!(J, p)
+    jac_inflow!(J, p, independent_simulation)
 
-Jacobian of `jf_inflow!`, `J[i, j] = ∂(du_i)/∂u_j`.
+Jacobian of `jf_inflow!` (or of `jf_ind_inflow!` if `independent_simulation`), `J[i, j] = ∂(du_i)/∂u_j`.
 
 The equations are linear in `u`, so `J` does not depend on `u` or `t`.
 It is filled column by column: for every element `ke`, the column `J[:, ke]` holds the
@@ -65,20 +69,23 @@ dependence of `ke`'s own equation (diagonal) and of the equations of its success
 
 The marginal element (`0`, dose `u[end]`) is a time-dependent input set by
 `f_intervention(t)`, not a state: its row and column are zero, its effect enters only
-through `∂f/∂t`. Rows of the terminal elements (`3`, `du = 0`) are zero as well.
+through `∂f/∂t`. Rows of the terminal elements (`3`, `du = 0`) are zero as well, except in
+the independent simulation: there the terminal `T` gets `J[T, T] = -Q_pre / V_T` and its
+preterminal column the entry `J[T, pre] = Q_pre / V_T`.
 
 Only the non-zero entries are assigned; the zeros are written by `jac!`, which calls this
 function. Assigning an entry outside the pattern of `J` inserts a new structural entry, which
 is how `subsystem_problem` builds the pattern (diagonal + `(post, ke)` pairs) from a diagonal
 matrix; on later calls all entries exist and only the values are overwritten.
 """
-function jac_inflow!(J::SparseArrays.SparseMatrixCSC, p::VascularTreeParameters)
+function jac_inflow!(J::SparseArrays.SparseMatrixCSC, p::VascularTreeParameters, independent_simulation)
     flows = p.flow_values
     volumes = p.volume_values
     ODE_groups = p.ODE_groups
 
     post_idx, post_off = p.successors_idx, p.successors_offset
-
+    pre_idx, pre_off = p.predecessors_idx, p.predecessors_offset
+    
     @inbounds for (ke, group) in enumerate(ODE_groups)
         post_element = view(post_idx, post_off[ke]:post_off[ke+1]-1)
         # in -> inflow & inflow element not connected to terminal
@@ -92,6 +99,12 @@ function jac_inflow!(J::SparseArrays.SparseMatrixCSC, p::VascularTreeParameters)
             # dA/dt = QA * A_pre / VA - QA * A * n_post / VA  ->  ∂/∂A = -QA * n_post / VA
             # successors are terminals (du = 0), so no off-diagonal entries
             J[ke, ke] = -flows[ke] * length(post_element) / volumes[ke]
+            # independent: dT/dt = QA * A / VT - ...  ->  ∂/∂A = QA / VT
+            independent_simulation && (J[post_element, ke] .= flows[ke] ./ view(volumes, post_element))
+        elseif group == 3 && independent_simulation
+            pre_element = view(pre_idx, pre_off[ke]:pre_off[ke+1]-1)
+            # dT/dt = QA * A / VT - QA * T / VT ->  ∂/∂T = -QA / VT
+            J[ke, ke] = -sum(view(flows, pre_element)) / volumes[ke]
         end
     end
 end

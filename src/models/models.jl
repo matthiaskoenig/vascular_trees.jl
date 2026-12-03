@@ -23,7 +23,7 @@ using .Interventions: f_intervention
 
 include("equations/ode_trees.jl")
 include("equations/ode_terminal.jl")
-export dose_concentration, jf_dxdt!
+export dose_concentration, jf_dxdt!, jf_ind_inflow!
 
 include("jacobians.jl")
 export jac!

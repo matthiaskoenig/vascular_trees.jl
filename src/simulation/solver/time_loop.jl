@@ -99,15 +99,18 @@ function solve_tree!(
 end
 
 """
-    init_subsystem(id, u0_sub, p_sub, tspan, sol_options, integrator_options)
+    init_subsystem(id, u0_sub, p_sub, tspan, sol_options, integrator_options,
+                   independent_simulation = false)
 
 Build the problem of the subsystem `id` (see [`subsystem_problem`](@ref)) and initialize its
-integrator. Both steps are logged as `Debug` stages (see [`stage`](@ref)), with the number of
+integrator. Shared by the coupled ([`solve_tree!`](@ref)) and the independent
+([`solve_independent_tree!`](@ref)) simulation. Both steps are logged as `Debug` stages (see [`stage`](@ref)), with the number of
 species and, with the analytic Jacobian, the number of stored Jacobian entries.
 """
-function init_subsystem(id, u0_sub, p_sub, tspan, sol_options, integrator_options)
+function init_subsystem(id, u0_sub, p_sub, tspan, sol_options, integrator_options,
+                        independent_simulation::Bool = false)
     problem = stage("problem $id ($(length(u0_sub)) species)"; debug = true) do
-        subsystem_problem(u0_sub, p_sub, tspan, sol_options.compute_jacobian)
+        subsystem_problem(u0_sub, p_sub, tspan, sol_options.compute_jacobian, independent_simulation)
     end
     J = problem.f.jac_prototype
     J === nothing || @debug "Jacobian $id: $(nnz(J)) stored entries"

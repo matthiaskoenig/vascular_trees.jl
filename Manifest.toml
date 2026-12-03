@@ -2,7 +2,7 @@
 
 julia_version = "1.13.1"
 manifest_format = "2.1"
-project_hash = "ebac0ce9e36e4e81587d3883eeee8a85ca87459a"
+project_hash = "1abe806b838d8004f9cdee9884f6491470399d18"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -349,6 +349,13 @@ git-tree-sha1 = "2ab6493bc581a03ffe5c49c84e2acccde156eaed"
 registries = "General"
 uuid = "7a955b69-7140-5f4e-a0ed-f168c5e2e749"
 version = "1.5.0"
+
+[[deps.CodecBzip2]]
+deps = ["Bzip2_jll", "TranscodingStreams"]
+git-tree-sha1 = "84990fa864b7f2b4901901ca12736e45ee79068c"
+registries = "General"
+uuid = "523fee87-0ab8-5b00-afb7-3ecf72e48cfd"
+version = "0.8.5"
 
 [[deps.CodecLz4]]
 deps = ["Lz4_jll", "TranscodingStreams"]
@@ -1206,6 +1213,20 @@ registries = "General"
 uuid = "076d061b-32b6-4027-95e0-9a2c6f6d7e74"
 version = "0.2.0"
 
+[[deps.HiGHS]]
+deps = ["HiGHS_jll", "LinearAlgebra", "MathOptIIS", "MathOptInterface", "OpenBLAS32_jll", "PrecompileTools", "SparseArrays"]
+git-tree-sha1 = "50ac19dc72e26694e00762e1f336cb60a0561922"
+registries = "General"
+uuid = "87dc4568-4c63-4d18-b0c0-bb2238e4078b"
+version = "1.28.1"
+
+[[deps.HiGHS_jll]]
+deps = ["Artifacts", "CompilerSupportLibraries_jll", "JLLWrappers", "Libdl", "Zlib_jll", "libblastrampoline_jll"]
+git-tree-sha1 = "e360e161b26b05e295cb73b545eb4dbfd8b610b6"
+registries = "General"
+uuid = "8fd58aa0-07eb-5a78-9b36-339c94fd15ea"
+version = "1.16.0+0"
+
 [[deps.Hwloc_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "XML2_jll", "Xorg_libpciaccess_jll"]
 git-tree-sha1 = "b60662344c62a67fa474dc50b7b06e38b23b39fa"
@@ -1462,6 +1483,19 @@ git-tree-sha1 = "e06b451acfb1c6fa5ea753b5042207226271f455"
 registries = "General"
 uuid = "aacddb02-875f-59d6-b918-886e6ef4fbf8"
 version = "3.2.1+0"
+
+[[deps.JuMP]]
+deps = ["LinearAlgebra", "MacroTools", "MathOptInterface", "MutableArithmetics", "OrderedCollections", "PrecompileTools", "Printf", "SparseArrays"]
+git-tree-sha1 = "c21108220410d7b77d0385c487259abb7e5c97db"
+registries = "General"
+uuid = "4076af6c-e467-56ae-b986-b466b2749572"
+version = "1.32.1"
+
+    [deps.JuMP.extensions]
+    JuMPDimensionalDataExt = "DimensionalData"
+
+    [deps.JuMP.weakdeps]
+    DimensionalData = "0703355e-b756-11e9-17c0-8b28908087d0"
 
 [[deps.JuliaSyntaxHighlighting]]
 deps = ["StyledStrings"]
@@ -1835,6 +1869,28 @@ deps = ["Base64", "JuliaSyntaxHighlighting", "StyledStrings"]
 uuid = "d6f4376e-aef5-505a-96c1-9c027394607a"
 version = "1.11.0"
 
+[[deps.MathOptIIS]]
+deps = ["MathOptInterface"]
+git-tree-sha1 = "da7201fef4d3a70906723092d37a24a64ecab1bf"
+registries = "General"
+uuid = "8c4f8055-bd93-4160-a86b-a0c04941dbff"
+version = "0.2.1"
+
+[[deps.MathOptInterface]]
+deps = ["CodecBzip2", "CodecZlib", "ForwardDiff", "JSON", "LinearAlgebra", "MutableArithmetics", "NaNMath", "OrderedCollections", "PrecompileTools", "Printf", "SparseArrays", "SpecialFunctions", "Test"]
+git-tree-sha1 = "aafbd81a04bf1ff2404f9684d3c71ad556468e2d"
+registries = "General"
+uuid = "b8f27783-ece8-5eb3-8dc8-9495eed66fee"
+version = "1.56.0"
+
+    [deps.MathOptInterface.extensions]
+    MathOptInterfaceBenchmarkToolsExt = "BenchmarkTools"
+    MathOptInterfaceCliqueTreesExt = "CliqueTrees"
+
+    [deps.MathOptInterface.weakdeps]
+    BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
+    CliqueTrees = "60701a23-6482-424a-84db-faee86b9b1f8"
+
 [[deps.MaybeInplace]]
 deps = ["ArrayInterface", "LinearAlgebra", "MacroTools", "PrecompileTools"]
 git-tree-sha1 = "f2cde0ae772162f20287b803e623966d0d94dea9"
@@ -1908,6 +1964,13 @@ git-tree-sha1 = "283bf85d4a767481dd924dff0eee1735e95f449e"
 registries = "General"
 uuid = "46d2c3a1-f734-5fdb-9937-b9b9aeba4221"
 version = "0.2.7"
+
+[[deps.MutableArithmetics]]
+deps = ["LinearAlgebra", "SparseArrays", "Test"]
+git-tree-sha1 = "db638928bb675154001261c56b2a55bc65b42208"
+registries = "General"
+uuid = "d8a4904e-b15c-11e9-3269-09a3773c0cb0"
+version = "1.9.5"
 
 [[deps.NCDatasets]]
 deps = ["CFTime", "CommonDataModel", "DataStructures", "Dates", "DiskArrays", "NetCDF_jll", "NetworkOptions", "PrecompileTools", "Printf"]
@@ -2059,6 +2122,13 @@ weakdeps = ["Adapt"]
 
     [deps.OffsetArrays.extensions]
     OffsetArraysAdaptExt = "Adapt"
+
+[[deps.OpenBLAS32_jll]]
+deps = ["Artifacts", "CompilerSupportLibraries_jll", "JLLWrappers", "Libdl", "libblastrampoline_jll"]
+git-tree-sha1 = "5f3c793e9769276c7d272e396fea31f42f6ef883"
+registries = "General"
+uuid = "656ef2d0-ae68-5445-9ca0-591084a874a2"
+version = "0.3.34+2"
 
 [[deps.OpenBLASConsistentFPCSR_jll]]
 deps = ["Artifacts", "CompilerSupportLibraries_jll", "JLLWrappers", "Libdl"]
@@ -3248,7 +3318,7 @@ uuid = "4004b06d-e244-455f-a6ce-a5f9919cc534"
 version = "1.0.2"
 
 [[deps.VascularTrees]]
-deps = ["Arrow", "CSV", "DataFrames", "Dictionaries", "GeoIO", "GeoTables", "HDF5", "LinearSolve", "Meshes", "Mmap", "OrdinaryDiffEq", "Parameters", "ProgressMeter", "Reexport", "SciMLBase", "SparseArrays", "StyledStrings", "Sundials", "Tables", "TimerOutputs", "Unitful"]
+deps = ["Arrow", "CSV", "DataFrames", "Dictionaries", "GeoIO", "GeoTables", "HDF5", "HiGHS", "JuMP", "LinearSolve", "Meshes", "Mmap", "OrdinaryDiffEq", "Parameters", "ProgressMeter", "Reexport", "SciMLBase", "SparseArrays", "StyledStrings", "Sundials", "Tables", "TimerOutputs", "Unitful"]
 path = "."
 uuid = "87ddc3cc-728b-4545-b71e-e2b9cf7abe66"
 version = "0.1.0"

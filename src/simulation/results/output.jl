@@ -111,6 +111,28 @@ function save_solutions(solutions, species_ids, times, tree_info, dt, flow_scali
     end
 end
 
+"""
+    save_independent_solution(file_id, solution, species_ids, times, tree_info, dt, flow_scaling_factor)
+
+Save the solution of a single tree simulated independently (see `run_independent_simulation`)
+as an ARROW table, in the same format as [`save_solutions`](@ref): column `species_ids`, then one
+column `t_<time>` per stored time point. `file_id` is the subsystem part of the file name
+(`"iA"` for tree `A`), so the file does not overwrite the result of the coupled run.
+"""
+function save_independent_solution(file_id, solution, species_ids, times, tree_info, dt, flow_scaling_factor)
+    # rounded, so that float noise of tmin + k*dt does not end up in the column names
+    column_names = ["species_ids"; ["t_$(round(t; digits = 10))" for t in times]]
+    table = DataFrame(
+        AbstractVector[species_ids, eachcol(solution)...],
+        column_names;
+        copycols = false,
+    )
+    save_as_arrow(
+        table,
+        simulation_path(tree_info, file_id, flow_scaling_factor, dt, "arrow"),
+    )
+end
+
 
 """
     save_simulations_to_csv(simulations, simulations_path)

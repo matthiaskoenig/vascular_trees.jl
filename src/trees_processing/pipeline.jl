@@ -76,7 +76,9 @@ function process_individual_tree(GRAPH_DIR::String, vascular_tree::String, press
     λ = fit_tree_radii!(graph_df, mesh_info.mesh, pressure_distrib, scaling, mesh_info.reach)
     write_pressure_report(joinpath(GRAPH_DIR, "reports", "pressure_report_$(vascular_tree).html"), graph_df, field;
         mesh_info = mesh_info, scaling = scaling, terminal_tolerance = pressure_distrib.terminal_tolerance,
-        root_condition = pressure_distrib.root_condition, radius_fit = λ)
+        root_condition = pressure_distrib.root_condition, radius_fit = λ,
+        terminal_method = pressure_distrib.terminal_method,
+        min_pressure_drop = pressure_distrib.min_pressure_drop_mmHg)
 
     mkpath(joinpath(GRAPH_DIR, "graphs"))
     save_as_arrow(graph_df, joinpath(GRAPH_DIR, "graphs/$(vascular_tree).arrow"))

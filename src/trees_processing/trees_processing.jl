@@ -37,6 +37,9 @@ module TreesProcessing
         GeoTables,
         LinearSolve
 
+    # qualified (JuMP.Model, ...): JuMP exports many common names
+    import JuMP, HiGHS
+
     using ..Definitions:
         MeshUnits,
         FlowDirections,
@@ -82,6 +85,7 @@ module TreesProcessing
     include("pressure/distribution.jl")
     include("pressure/equations.jl")
     include("pressure/solve.jl")
+    include("pressure/terminal_lp.jl")
     include("pressure/report.jl")
     include("pipeline.jl")
     include("terminal_nodes.jl")

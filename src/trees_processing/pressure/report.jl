@@ -1,12 +1,15 @@
 """
     write_pressure_report(path, df, field = nothing; mesh_info = nothing, scaling = nothing,
-                          terminal_tolerance = nothing, root_condition = :flow, radius_fit = NaN)
+                          terminal_tolerance = nothing, root_condition = :flow, radius_fit = NaN,
+                          terminal_method = :fixed, min_pressure_drop = NaN)
 
 Write a stand-alone HTML page to `path` with the solved pressures and flows of one tree (inflow
 or outflow; outflow edges are reversed, so in both cases edges follow the blood).
 `df` is the tree table after [`fit_tree_radii!`](@ref), i.e. with the columns
 `nodes_pressures_mmHg`, `pressure_drops_mmHg` and `pressure_flows_L_per_min`.
 `radius_fit` is the factor λ of `fit_tree_radii!` (all radii × λ so that Q = `LiverFlows` · s).
+`terminal_method` and `min_pressure_drop` are those of `PressureDistribution`; the summary shows
+how many terminals differ from their distribution value (column `nodes_target_pressures_mmHg`).
 `field` is the result of [`create_pressure_field`](@ref) (the data of `pressure_volume.vti`);
 if given, the page also shows the distribution over the mesh as three slices (xy, xz, yz)
 through the center of the mesh.
@@ -38,7 +41,8 @@ no geometry and the terminal edges are self-loops. Plots use Plotly (loaded from
 page needs internet access to render.
 """
 function write_pressure_report(path, df, field = nothing; mesh_info = nothing, scaling = nothing,
-                               terminal_tolerance = nothing, root_condition = :flow, radius_fit = NaN)
+                               terminal_tolerance = nothing, root_condition = :flow, radius_fit = NaN,
+                               terminal_method = :fixed, min_pressure_drop = NaN)
     # which root value was prescribed (PressureDistribution.root_condition): :flow → Q, :pressure → p₁
     fixed(prescribed) = prescribed ? "prescribed" : "reference, not prescribed"
     id = df.vascular_tree_id[1]
@@ -86,6 +90,14 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
     p_terminal_given = isnothing(bc) ? NaN : bc.p_terminal_mmHg
     Q_given = isnothing(bc) ? NaN : bc.Q_root_L_per_min
     p_terminal_median = _compute_median(terminal_p)
+    # distribution values of the terminals (differ from the solved pressures only with :lp_l1)
+    terminal_shift = if hasproperty(df, :nodes_target_pressures_mmHg)
+        target_by_node = Dict(zip(node_ids, df.nodes_target_pressures_mmHg[node_rows]))
+        [abs(p - target_by_node[n]) for (n, p) in zip(terminal_nodes, terminal_p)]
+    else
+        Float64[]
+    end
+    n_moved = count(>(1e-9), terminal_shift)
 
     # === sign checks: physically all pressures are > 0, all flows follow the edges (> 0), and the
     # root is the highest (inflow: blood enters there) / lowest (outflow: blood leaves there) pressure
@@ -126,6 +138,12 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
                 "$(_format_number(p_terminal_given * (1 - terminal_tolerance))) … " *
                 "$(_format_number(p_terminal_given * (1 + terminal_tolerance))) (± $(_format_number(100 * terminal_tolerance)) %)", "mmHg"),
             ("Pressures (min … max)", "$(_format_number(minimum(terminal_p))) … $(_format_number(maximum(terminal_p)))", "mmHg"),
+            ("Pressures set by", terminal_method == :lp_l1 ?
+                "LP (L1), min. edge pressure drop $(_format_number(min_pressure_drop))" : "distribution values (fixed)",
+                terminal_method == :lp_l1 ? "mmHg" : ""),
+            ("Terminals moved from the distribution value", isempty(terminal_shift) ? "–" :
+                "$(n_moved) of $(length(terminal_nodes)), largest shift $(_format_number(maximum(terminal_shift; init = 0.0)))",
+                isempty(terminal_shift) ? "" : "mmHg"),
             ("Σ preterminal flows", _format_number(Q_terminals), "L/min"),
             ("Nodes / edges / terminals", "$(length(node_ids)) / $(length(edges)) / $(length(terminal_nodes))", ""),
         ]),

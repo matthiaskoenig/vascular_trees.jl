@@ -1,5 +1,5 @@
 """
-    subsystem_problem(u0_sub, p_sub, tspan, compute_jacobian) -> ODEProblem
+    subsystem_problem(u0_sub, p_sub, tspan, compute_jacobian, independent_simulation = false) -> ODEProblem
 
 `ODEProblem` of one subsystem (a vascular tree or the terminal part) for
 [`jf_dxdt!`](@ref), used by [`solve_tree!`](@ref). The method of `jf_dxdt!` and `jac!` is
@@ -21,20 +21,27 @@ sparse Jacobian is converted to a dense one.
     terminal part this is the column-major block, see `jf_terminal!`.
 - `tspan`: integration time span.
 - `compute_jacobian`: use the analytic Jacobian, `sol_options.compute_jacobian`.
+- `independent_simulation`: a single inflow tree simulated on its own (`jf_ind_inflow!`, terminal
+    species integrated), see [`run_independent_simulation`](@ref).
 """
-function subsystem_problem(u0_sub, p_sub, tspan, compute_jacobian::Bool)
+function subsystem_problem(u0_sub, p_sub, tspan, compute_jacobian::Bool, independent_simulation::Bool = false)
     if compute_jacobian
         n = length(u0_sub)
         # the diagonal is stored even where it is zero: CVODE builds I - γJ in place of J,
         # and with KLU the sparsity pattern of J must already contain it
-        J = jac_prototype(p_sub)
+        # the flag only for trees: the TerminalParameters methods take no flag
+        J = independent_simulation ? jac_prototype(p_sub, true) : jac_prototype(p_sub)
         n_pattern = nnz(J)
-        jac!(J, p_sub)
+        independent_simulation ? jac!(J, p_sub, true) : jac!(J, p_sub)
         # jac! must not insert entries outside the pattern (that would be the slow path again)
         @assert nnz(J) == n_pattern "jac_prototype misses entries written by jac!"
-        f = ODEFunction(jf_dxdt!; jac = (J, u, p, t) -> jac!(J, p), jac_prototype = J)
+        if independent_simulation
+            f = ODEFunction(jf_ind_inflow!; jac = (J, u, p, t) -> jac!(J, p, true), jac_prototype = J)
+        else
+            f = ODEFunction(jf_dxdt!; jac = (J, u, p, t) -> jac!(J, p), jac_prototype = J)
+        end
     else
-        f = jf_dxdt!
+        f = independent_simulation ? ODEFunction(jf_ind_inflow!) : ODEFunction(jf_dxdt!)
     end
     return ODEProblem(f, u0_sub, tspan, p_sub)
 end

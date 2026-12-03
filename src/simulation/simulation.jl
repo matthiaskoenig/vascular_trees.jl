@@ -13,12 +13,17 @@ Data flow of `run_simulations`:
 
 Subsystem = vascular tree (e.g. "A") or the terminal part ("T").
 
+`run_independent_simulation` simulates a single inflow tree of a configuration on its own
+(without the terminal part and the other trees, see `solve_independent_tree!`); its result is
+saved as `i<tree>_simulations_<dt>_dt.arrow`.
+
 The stages are logged with their running times (see `stage`); per-subsystem stages are logged
 at `Debug` level, shown with `ENV["JULIA_DEBUG"] = "VascularTrees"`.
 """
 module Simulation
 
-    export run_simulations
+    export run_simulations,
+        run_independent_simulation
 
     using OrdinaryDiffEq,
         SciMLBase,
@@ -37,7 +42,7 @@ module Simulation
     using ..TableUtils: save_as_arrow
     using ..LogUtils: stage
     using ..ODEparameters: get_ODE_parameters, get_initial_values
-    using ..PharmacokineticModels: jf_dxdt!, jac!, jac_prototype, dose_concentration
+    using ..PharmacokineticModels: jf_dxdt!, jf_ind_inflow!, jac!, jac_prototype, dose_concentration
     using ..PharmacokineticModels.Interventions: f_intervention
 
     # Which trees are inflow / outflow, and the numbers marking the ODE groups of the species
@@ -49,6 +54,8 @@ module Simulation
    include("setup/problems.jl")
    include("solver/coupling.jl")
    include("solver/time_loop.jl")
+   include("solver/independent_time_loop.jl")
    include("run.jl")
+   include("run_independent.jl")
 
 end

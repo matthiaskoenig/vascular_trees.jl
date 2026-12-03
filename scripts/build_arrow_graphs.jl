@@ -46,7 +46,15 @@ function main(;
     # relative pressure of the terminal nodes, from their coordinates in the mesh
     # shape of the terminal pressures over the mesh (:gaussian or :log_normal), length scale R/2
     # from the domain; the values are mapped into LiverPressures().terminal_mmHg · (1 ± terminal_tolerance)
-    pressure_distrib = PressureDistribution(id = :gaussian),
+    # terminal_method: :fixed = terminals at their distribution values (backflow possible);
+    #   :lp_l1 = distribution values where possible, otherwise an LP moves as few terminals as possible
+    #   (within the same band) so that every edge has a pressure drop ≥ min_pressure_drop_mmHg (no backflow)
+    pressure_distrib = PressureDistribution(
+        id = :gaussian,
+        terminal_tolerance = 0.2,
+        terminal_method = :lp_l1,
+        min_pressure_drop_mmHg = 1e-4,
+    ),
     # colored log prefixes; debug = true also shows the per-subsystem stages of VascularTrees
     debug = false,
 )

@@ -1,18 +1,21 @@
 using VascularTrees
-using VascularTrees.Simulation: run_simulations
+using VascularTrees.Simulation: run_simulations, run_independent_simulation
 
 # Definitions of the available tree configurations (inflow / outflow trees)
 const trees::TreeDefinitions = TreeDefinitions()
 
 """
-    main(; t_options, flow_scaling_factors, sim_options, sol_options,
+    main(; t_options, flow_scaling_factors, independent_trees, sim_options, sol_options,
            additional_sol_options, bench_options, debug)
 
-Load graph files in arrow format and run the coupled-tree simulations.
+Load graph files in arrow format and run the coupled-tree simulations, or, if
+`independent_trees` is not empty, simulate each of these trees on its own (inflow trees only).
 
 Run: `julia --project scripts/run_simulations.jl`, or in the REPL
 `include("scripts/run_simulations.jl")` (or `includet` with Revise loaded), then
 `main(t_options = TreeOptions(n_nodes = [10], tree_configurations = ["Rectangle_quad"]))`.
+Single trees of the configuration, simulated independently:
+`main(t_options = TreeOptions(n_nodes = [10], tree_configurations = ["Rectangle_quad"]), independent_trees = ["A", "P"])`.
 
 The graph tables must exist (see "Inputs"); the `simulations` output folder is created if needed.
 
@@ -38,6 +41,7 @@ Outputs:
 1. `<subsystem>[_<f>Q]_simulations_<dt>_dt.arrow` in the `simulations` folder of the graph directory,
    one file per vascular tree and one for the terminal part - if you do not do benchmarking
    and sim_options.save_simulations = true
+   (independent runs: `i<tree>[_<f>Q]_simulations_<dt>_dt.arrow`, one file per tree in `independent_trees`)
 2. jrunning_times.csv - if sim_options.benchmark and bench_options.save_running_times = true
 
 Order of the runs: configurations (outermost), number of nodes, flow scaling factors (innermost).
@@ -56,6 +60,9 @@ function main(;
     ),
     # factors by which the flow is scaled, 1.0 is the original flow
     flow_scaling_factors = [1.0], # 1.0/16, 1.0/8, 1.0/4, 1.0/2, 1.0, 1.0*2, 1.0*4, 1.0*8, 1.0*16
+    # trees simulated on their own (without the terminal part and the other trees), e.g. ["A", "P"];
+    # only inflow trees of the configuration. Empty: the coupled system is simulated.
+    independent_trees::Vector{String} = String["A"], 
 
     # === Simulation options ===
     sim_options = SimulationOptions(
@@ -97,14 +104,34 @@ function main(;
         tree_info =
             TreeStructure(; tree_configuration = tree_configuration, n_node = n_node, tree_components = trees.vascular_trees[tree_configuration])
         @info "Working on $(tree_info.graph_id)"
-        run_simulations(
-            tree_info,
-            sim_options,
-            sol_options,
-            additional_sol_options,
-            flow_scaling_factor,
-            bench_options,
-        )
+        if isempty(independent_trees)
+            run_simulations(
+                tree_info,
+                sim_options,
+                sol_options,
+                additional_sol_options,
+                flow_scaling_factor,
+                bench_options,
+            )
+        else
+            for tree in independent_trees
+                if !(tree in tree_info.tree_components[:inflow_trees])
+                    @warn "Skipping $tree: not an inflow tree of $(tree_configuration) " *
+                          "(inflow trees: $(tree_info.tree_components[:inflow_trees]))"
+                    continue
+                end
+                @info "Independent simulation of tree $tree"
+                run_independent_simulation(
+                    tree,
+                    tree_info,
+                    sim_options,
+                    sol_options,
+                    additional_sol_options,
+                    flow_scaling_factor,
+                    bench_options,
+                )
+            end
+        end
     end
 end
 
