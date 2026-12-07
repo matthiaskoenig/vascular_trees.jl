@@ -51,7 +51,7 @@ function write_vtkhdf_files(tree_info, independent_trees, flow_scaling_factor, d
         write_vtkhdf(
             graph_df,
             simulations_df,
-            vtkhdf_path(tree_info, vascular_tree, flow_scaling_factor, dt),
+            vtkhdf_path(tree_info, prefix * vascular_tree, flow_scaling_factor, dt),
         )
     end
 end

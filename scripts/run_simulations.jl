@@ -72,7 +72,7 @@ function main(;
     flow_scaling_factors = [1.0], # 1.0/16, 1.0/8, 1.0/4, 1.0/2, 1.0, 1.0*2, 1.0*4, 1.0*8, 1.0*16
     # trees simulated on their own (without the terminal part and the other trees), e.g. ["A", "P"];
     # only inflow trees of the configuration. Empty: the coupled system is simulated.
-    independent_trees::Vector{String} = String[], 
+    independent_trees::Vector{String} = String["A", "P"], 
 
     # === Simulation options ===
     sim_options = SimulationOptions(

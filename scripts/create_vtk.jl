@@ -49,7 +49,7 @@ function main(;
 
     # trees simulated on their own (without the terminal part and the other trees), e.g. ["A", "P"];
     # only inflow trees of the configuration. Empty: the coupled system is simulated.
-    independent_trees::Vector{String} = String["A", "P"], 
+    independent_trees::Vector{String} = String[], 
 )
     setup_logging(debug = debug)
 
