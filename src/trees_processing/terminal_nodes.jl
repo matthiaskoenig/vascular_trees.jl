@@ -21,16 +21,17 @@ TODO: Flow affiliations are wrong.
 =#
 
 """
-    process_terminal_nodes(tree_info)
+    process_terminal_nodes(tree_info, mesh_volume; metadata = nothing) -> path
 
 Load every individual vessel tree listed in `tree_info.vascular_trees`, collect the
 terminal node information with [`build_tnodes_table`](@ref), and save it to
-`<tree_info.GRAPH_DIR>/graphs/T.arrow`.
+`<tree_info.GRAPH_DIR>/graphs/T.arrow` (with the Arrow `metadata`, e.g. the build info).
+Returns the path of `T.arrow`.
 
 `tree_info` must provide `GRAPH_DIR`, `vascular_trees` and `tree_components`
 (with the keys `:inflow_trees` and `:outflow_trees`).
 """
-function process_terminal_nodes(tree_info, mesh_volume)
+function process_terminal_nodes(tree_info, mesh_volume; metadata = nothing)
     @info "Processing terminal nodes..."
 
     # tree name => its table; the order of the output rows comes from
@@ -40,8 +41,10 @@ function process_terminal_nodes(tree_info, mesh_volume)
     collect_graphs_information!(graphs, tree_info)
 
     tnodes_info_df = build_tnodes_table(graphs, tree_info, mesh_volume)
-    save_as_arrow(tnodes_info_df, joinpath(tree_info.GRAPH_DIR, "graphs/T.arrow"))
+    T_PATH = joinpath(tree_info.GRAPH_DIR, "graphs/T.arrow")
+    save_as_arrow(tnodes_info_df, T_PATH; metadata = metadata)
     # CSV.write(joinpath(tree_info.GRAPH_DIR, "graphs/T.csv"),tnodes_info_df)
+    return T_PATH
 end
 
 """
@@ -245,7 +248,7 @@ one row per terminal, every column has one concrete type (no `Any`).
 | `flow_id_2`, …                 | `String`            | flow id of the terminal in each inflow tree           |
 | `pressure_flows_L_per_min_1`       | `Float64`           | sum of the flows of all outflow trees [L/min]         |
 | `pressure_flows_L_per_min_2`, …    | `Float64`           | flow of the terminal in each inflow tree [L/min]      |
-| `volume_L`                     | `Float64`           | terminal volume, `volume_geometry / n_terminals` [L]  |
+| `volume_L`                     | `Float64`           | terminal volume, `terminal_volume_L(mesh_volume, n_terminals)` [L] |
 
 The index in `species_id_*`, `flow_id_*` and `pressure_flows_L_per_min_*` runs over inflow trees (after the
 first column), in `coordinates_*` and `affiliation_*` over all trees, in the order of
@@ -262,6 +265,6 @@ function assemble_tnodes_table(species_ids, species_coordinates, species_affilia
         block_to_df(species_affiliations, "affiliation"),
         block_to_df(flow_ids, "flow_id"),                # flow_id_1 = "Outflow"
         block_to_df(flow_values, "pressure_flows_L_per_min"), # pressure_flows_L_per_min = summed outflow
-        DataFrame(volume_L = fill(mesh_volume / n_terminals, n_terminals))
+        DataFrame(volume_L = fill(terminal_volume_L(mesh_volume, n_terminals), n_terminals))
     )
 end

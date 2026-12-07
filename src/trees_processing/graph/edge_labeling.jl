@@ -139,10 +139,10 @@ Build the rows for the terminal self-loop edges, one per id in `terminal_node_id
 Each terminal edge `k` (numbered from 1) gets:
 - `source_id = target_id =` the leaf node id;
 - the ids `T_k` (species), `QT_k` (flow) and `VT_k` (volume);
-- a volume of `volume_geometry / n_terminals`, so the terminal compartments share the
-  total terminal volume equally;
-- zero for `:leaf`, `:radius_mm`, `:flows_L_per_min`, `:length_mm`, `:pressure_drop` and
-  `:conductances_L_per_mmHg_min`;
+- zero for `:leaf`, `:radius_mm`, `:flows_L_per_min`, `:length_mm`, `:pressure_drop`,
+  `:conductances_L_per_mmHg_min` and `:volumes_L` (the generator has no terminal volume; the
+  scaled volume, the mesh volume split equally between the terminals, is set by
+  [`apply_volume_scaling!`](@ref));
 - `:terminal = true`, `:preterminal = :start = false`.
 """
 function collect_terminal_edge_attributes(terminal_node_ids::SubArray)::DataFrame
@@ -152,14 +152,12 @@ function collect_terminal_edge_attributes(terminal_node_ids::SubArray)::DataFram
     species_ids = ["T_" * tid for tid ∈ tlist]
     flow_ids = ["QT_" * tid for tid ∈ tlist]
     volume_ids = ["VT_" * tid for tid ∈ tlist]
-    
-    volume_terminal = volume_geometry / n_terminals
+
     return DataFrame(
         :source_id => terminal_node_ids,
         :target_id => terminal_node_ids,
         :leaf .=> 0,
-        ([:radius_mm, :flows_L_per_min, :length_mm, :pressure_drop, :conductances_L_per_mmHg_min] .=> 0.0)...,
-        :volumes_L .=> volume_terminal,
+        ([:radius_mm, :flows_L_per_min, :length_mm, :pressure_drop, :conductances_L_per_mmHg_min, :volumes_L] .=> 0.0)...,
         :species_ids => species_ids,
         :flow_ids => flow_ids,
         :volume_ids => volume_ids,

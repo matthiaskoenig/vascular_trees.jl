@@ -66,12 +66,14 @@ module TableUtils
     end
 
     """
-    save_as_arrow(df, ARROW_PATH)
+    save_as_arrow(df, ARROW_PATH; metadata = nothing)
 
-    Write `df` to `ARROW_PATH` (single-threaded: `ntasks=1`).
+    Write `df` to `ARROW_PATH` (single-threaded: `ntasks=1`). `metadata` (`String => String`
+    pairs, e.g. the build info) is stored in the schema of the file; read it back with
+    `Arrow.getmetadata(Arrow.Table(ARROW_PATH))`.
     """
-    function save_as_arrow(df::DataFrame, ARROW_PATH::String)
-        Arrow.write(ARROW_PATH, df, ntasks=1)
+    function save_as_arrow(df::DataFrame, ARROW_PATH::String; metadata = nothing)
+        Arrow.write(ARROW_PATH, df; ntasks = 1, metadata = metadata)
     end
 
     """

@@ -11,6 +11,7 @@ module VascularTrees
     include("common/options.jl");          @reexport using .Options
     include("common/table_utils.jl");      @reexport using .TableUtils
     include("common/log_utils.jl");        @reexport using .LogUtils
+    include("common/provenance.jl");       @reexport using .Provenance
 
     # part that processes initial trees (.vtk files) and saves them in .arrow format
     include("trees_processing/trees_processing.jl")

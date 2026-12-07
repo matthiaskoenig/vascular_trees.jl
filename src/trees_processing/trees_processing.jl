@@ -10,6 +10,8 @@ Data flow:
 2. `process_terminal_nodes` (terminal_nodes.jl): the `.arrow` tables of all trees are loaded,
    the terminal node information is collected (terminal k = k-th preterminal edge of every
    tree), and `<GRAPH_DIR>/graphs/T.arrow` is saved.
+3. `process_julia_graph` writes `<GRAPH_DIR>/graphs/build_info.toml` (build_info.jl): settings,
+   inputs, outputs and code version of the build (also stored as Arrow metadata in every file).
 
 Step 1 must run before step 2.
 
@@ -73,14 +75,17 @@ module TreesProcessing
         block_to_df,
         load_arrow
 
+    using ..Provenance:
+        run_info,
+        struct_to_dict,
+        to_toml_value,
+        file_entry,
+        toml_string,
+        write_build_info
+
     # ODE group codes and inflow/outflow tree names, defined in definitions.jl
     const groups::ODE_groups = ODE_groups()
     const flow_direction = FlowDirections()
-
-    # Volume of the liver cube in which the tree was grown (0.1 cm sides): [cm^3] -> [L].
-    # It is split equally between all terminal nodes.
-    const volume_geometry::Float64 = (0.100 * 0.100 * 0.10) / 1000
-
     # in pipeline order
     include("io/read_tree_files.jl")
     include("graph/edge_labeling.jl")
@@ -93,6 +98,7 @@ module TreesProcessing
     include("pressure/solve.jl")
     include("pressure/terminal_lp.jl")
     include("pressure/report.jl")
+    include("build_info.jl")
     include("pipeline.jl")
     include("terminal_nodes.jl")
 end
