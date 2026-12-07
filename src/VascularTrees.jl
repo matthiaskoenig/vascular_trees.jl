@@ -5,13 +5,13 @@ module VascularTrees
 
     include("common/paths.jl");            @reexport using .Paths
     include("common/units.jl");            @reexport using .Units
-    include("common/definitions.jl");      @reexport using .Definitions
-    include("common/graph_utils.jl");      @reexport using .GraphUtils
+    include("common/structures/definitions.jl");      @reexport using .Definitions
+    include("common/utils/graph_utils.jl");      @reexport using .GraphUtils
     include("common/mesh.jl");             @reexport using .MeshUtils
-    include("common/liver_parameters.jl"); @reexport using .LiverParameters
-    include("common/options.jl");          @reexport using .Options
-    include("common/table_utils.jl");      @reexport using .TableUtils
-    include("common/log_utils.jl");        @reexport using .LogUtils
+    include("common/structures/liver_parameters.jl"); @reexport using .LiverParameters
+    include("common/structures/options.jl");          @reexport using .Options
+    include("common/utils/table_utils.jl");      @reexport using .TableUtils
+    include("common/utils/log_utils.jl");        @reexport using .LogUtils
     include("common/provenance.jl");       @reexport using .Provenance
 
     # part that processes initial trees (.vtk files) and saves them in .arrow format
