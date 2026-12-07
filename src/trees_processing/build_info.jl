@@ -8,7 +8,8 @@ Sections (see `Provenance` in src/common/provenance.jl for `run`, `git`, `enviro
 - `liver_parameters`: `LiverPressures`, `LiverFlows`, `LiverRadii`, liver volume, blood viscosity;
 - `mesh`: volume, length unit, bounding box, reach of the domain;
 - `inputs`: generator files of every tree and the mesh (path, size, SHA-256);
-- `outputs`: added after the build, per tree its `.arrow` file, the radius fit λ and the scaling.
+- `outputs`: added after the build, per tree its `.arrow` file, the radius fit λ and the scaling;
+  `T` (`T.arrow`), `pressure_field` (`pressure_volume.vti`) and `pressure_surface` (`pressure.vtu`).
 =#
 
 """

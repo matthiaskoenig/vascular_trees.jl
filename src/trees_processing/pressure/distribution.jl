@@ -8,7 +8,7 @@ Evaluate the pressure distribution on the mesh `tree_info.MESH` and save two fil
   bounding box of the mesh, plus `inside` (1 = point inside or on the closed surface, 0 = outside).
   Stored as point data, so it can be sliced / clipped / thresholded and volume rendered in ParaView.
 
-Returns the volume data as a NamedTuple (used by [`write_pressure_report`](@ref)):
+Returns the volume data as a NamedTuple (the pressure report reads the same data from the `.vti`):
 `center` (centroid of the mesh), `grid_xyz` (unitless coordinates of the grid vertices),
 `pressure` and `inside` (one value per grid vertex, as in the `.vti`).
 """

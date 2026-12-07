@@ -1,16 +1,118 @@
+#=
+HTML report of the solved pressures and flows of one tree, written from the files of the graph
+build (`build_arrow_graphs.jl`), so it can be rewritten without rebuilding:
+- `graphs/<tree>.arrow`: the tree table after `fit_tree_radii!`;
+- `graphs/build_info.toml`: scaling, radius fit λ, pressure distribution settings, mesh and liver
+  parameters of the build (see `trees_processing/build_info.jl`);
+- `pressure_volume.vti`: the distribution over the mesh (see `create_pressure_field`).
+=#
+
 """
-    write_pressure_report(path, df, field = nothing; mesh_info = nothing, scaling = nothing,
-                          terminal_tolerance = nothing, root_condition = :flow, radius_fit = NaN,
-                          terminal_method = :fixed, min_pressure_drop = NaN)
+    write_pressure_reports(tree_info; trees = tree_info.vascular_trees) -> Vector{String}
+
+Write one pressure report per tree in `trees` (default: every tree of the graph), e.g.
+`trees = ["A"]` for a single one, to [`pressure_report_path`](@ref). Read are the files of the
+graph build: `graphs/<tree>.arrow`, `graphs/build_info.toml` and `pressure_volume.vti`.
+The values shown as prescribed (`LiverPressures`, `LiverFlows`, `LiverRadii`, liver volume) are
+those of the build, not the current constants of the code. Returns the paths of the reports.
+
+Errors if `build_info.toml` is missing (graph built before the build logging: rebuild it); warns
+if an `.arrow` file or `pressure_volume.vti` differ from the ones the build wrote. Without a
+single `.ply` mesh or without `pressure_volume.vti`, the pages have no slices of the distribution.
+"""
+write_pressure_reports(tree_info; trees = tree_info.vascular_trees) =
+    [_write_pressure_report(tree_info, tree) for tree in trees]
+
+"""
+    _write_pressure_report(tree_info, vascular_tree) -> path
+
+Pressure report of one tree, see [`write_pressure_reports`](@ref).
+"""
+function _write_pressure_report(tree_info, vascular_tree)
+    GRAPHS_DIR = joinpath(tree_info.GRAPH_DIR, "graphs")
+    BUILD_PATH = joinpath(GRAPHS_DIR, "build_info.toml")
+    ARROW_PATH = joinpath(GRAPHS_DIR, "$(vascular_tree).arrow")
+    FIELD_PATH = joinpath(tree_info.GRAPH_DIR, "pressure_volume.vti")
+    isfile(BUILD_PATH) || error("No build_info.toml in $(GRAPHS_DIR): the graph was built before the " *
+                                "build logging, rebuild it with build_arrow_graphs.jl to write its pressure report")
+    build = TOML.parsefile(BUILD_PATH)
+    outputs = get(build, "outputs", Dict())
+    haskey(outputs, vascular_tree) || error("Tree $(vascular_tree) is not in the outputs of $(BUILD_PATH)")
+    # the files must be the ones the build wrote, otherwise its settings may not apply
+    _check_build_file(ARROW_PATH, get(outputs[vascular_tree], "file", Dict()), BUILD_PATH)
+    haskey(outputs, "pressure_field") && _check_build_file(FIELD_PATH, outputs["pressure_field"], BUILD_PATH)
+
+    pd = build["pressure_distribution"]
+    liver = build["liver_parameters"]
+    mesh = build["mesh"]
+    return _render_pressure_report(
+        pressure_report_path(tree_info, vascular_tree),
+        load_arrow(ARROW_PATH),
+        _load_pressure_field(tree_info, FIELD_PATH);
+        mesh_info = (; volume_L = mesh["volume_L"], length_unit = mesh["length_unit"],
+                       lo = Tuple(mesh["lo"]), hi = Tuple(mesh["hi"])),
+        scaling = (; (Symbol(k) => v for (k, v) in outputs[vascular_tree]["scaling"])...),
+        radius_fit = outputs[vascular_tree]["radius_fit"],
+        terminal_tolerance = pd["terminal_tolerance"],
+        root_condition = Symbol(pd["root_condition"]),
+        terminal_method = Symbol(pd["terminal_method"]),
+        min_pressure_drop = pd["min_pressure_drop_mmHg"],
+        liver = (; root_radius_mm = liver["radii_mm"]["root_mm"][vascular_tree],
+                   volume_L = liver["liver_volume_L"]),
+    )
+end
+
+"""
+    _check_build_file(path, entry, BUILD_PATH)
+
+Warn if the file `path` is missing or its SHA-256 differs from `entry` (a `file_entry` in the
+outputs of the build info at `BUILD_PATH`).
+"""
+function _check_build_file(path, entry, BUILD_PATH)
+    if !isfile(path)
+        @warn "$(path) does not exist"
+    elseif get(entry, "sha256", nothing) != file_sha256(path)
+        @warn "$(path) differs from the file listed in $(BUILD_PATH): it was changed after that build, " *
+              "the settings of the build may not apply"
+    end
+end
+
+"""
+    _load_pressure_field(tree_info, FIELD_PATH) -> NamedTuple or nothing
+
+The distribution over the mesh as written by `create_pressure_field`, read from
+`pressure_volume.vti`: `center` (centroid of the mesh), `grid_xyz` (unitless grid vertices),
+`pressure` and `inside`. `nothing` (with a warning) without the file or without a single mesh.
+"""
+function _load_pressure_field(tree_info, FIELD_PATH)
+    if !isfile(FIELD_PATH) || length(tree_info.MESH) != 1
+        @warn "No $(basename(FIELD_PATH)) or no single .ply mesh for $(tree_info.graph_id): " *
+              "the pressure report is written without the distribution over the mesh"
+        return nothing
+    end
+    gt = GeoIO.load(FIELD_PATH)
+    point_values = values(gt, 0)   # point data of the .vti (one value per grid vertex)
+    return (; center = compute_mesh_center(load_mesh(tree_info.MESH)),
+              grid_xyz = strip_units.(collect(vertices(domain(gt)))),
+              pressure = collect(point_values.pressure),
+              inside = collect(point_values.inside))
+end
+
+"""
+    _render_pressure_report(path, df, field = nothing; mesh_info = nothing, scaling = nothing,
+                            terminal_tolerance = nothing, root_condition = :flow, radius_fit = NaN,
+                            terminal_method = :fixed, min_pressure_drop = NaN, liver = nothing)
 
 Write a stand-alone HTML page to `path` with the solved pressures and flows of one tree (inflow
 or outflow; outflow edges are reversed, so in both cases edges follow the blood).
-`df` is the tree table after [`fit_tree_radii!`](@ref), i.e. with the columns
+`df` is the tree table after `fit_tree_radii!`, i.e. with the columns
 `nodes_pressures_mmHg`, `pressure_drops_mmHg` and `pressure_flows_L_per_min`.
 `radius_fit` is the factor λ of `fit_tree_radii!` (all radii × λ so that Q = `LiverFlows` · s).
 `terminal_method` and `min_pressure_drop` are those of `PressureDistribution`; the summary shows
 how many terminals differ from their distribution value (column `nodes_target_pressures_mmHg`).
-`field` is the result of [`create_pressure_field`](@ref) (the data of `pressure_volume.vti`);
+`liver` holds the liver values of the build: `root_radius_mm` (`LiverRadii` of this tree) and
+`volume_L` (liver volume).
+`field` is the distribution over the mesh (see [`_load_pressure_field`](@ref));
 if given, the page also shows the distribution over the mesh as three slices (xy, xz, yz)
 through the center of the mesh.
 
@@ -41,9 +143,9 @@ Only real edges are shown (groups `other` and `preterminal`); the marginal edge 
 no geometry and the terminal edges are self-loops. Plots use Plotly (loaded from a CDN), so the
 page needs internet access to render.
 """
-function write_pressure_report(path, df, field = nothing; mesh_info = nothing, scaling = nothing,
-                               terminal_tolerance = nothing, root_condition = :flow, radius_fit = NaN,
-                               terminal_method = :fixed, min_pressure_drop = NaN)
+function _render_pressure_report(path, df, field = nothing; mesh_info = nothing, scaling = nothing,
+                                 terminal_tolerance = nothing, root_condition = :flow, radius_fit = NaN,
+                                 terminal_method = :fixed, min_pressure_drop = NaN, liver = nothing)
     # which root value was prescribed (PressureDistribution.root_condition): :flow → Q, :pressure → p₁
     fixed(prescribed) = prescribed ? "prescribed" : "reference, not prescribed"
     id = df.vascular_tree_id[1]
@@ -120,7 +222,7 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
 
     # root vessel: first real edge after (inflow) / before (outflow) the marginal edge
     k_root = first(is_inflow ? df.successors[k_marginal] : df.predecessors[k_marginal])
-    r_root_given = isnothing(bc) ? NaN : LiverRadii().root_mm[id] * bc.volume_ratio^(1 / 3)
+    r_root_given = isnothing(bc) || isnothing(liver) ? NaN : liver.root_radius_mm * bc.volume_ratio^(1 / 3)
 
     # summary: sections (title, rows), shown as cards two per row; rows are (name, value, unit)
     summary = [
@@ -148,7 +250,7 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
             ("Σ preterminal flows", _format_number(Q_terminals), "L/min"),
             ("Nodes / edges / terminals", "$(length(node_ids)) / $(length(edges)) / $(length(terminal_nodes))", ""),
         ]),
-        ("Mesh", _build_mesh_rows(mesh_info, bc)),
+        ("Mesh", _build_mesh_rows(mesh_info, bc, liver)),
         ("Scaling factors", _build_scaling_rows(df, bc, k_root, radius_fit)),
     ]
 
@@ -179,8 +281,8 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
 
     # === distribution over the mesh (data of pressure_volume.vti): slices through the center
     slices = isnothing(field) ? [] : _extract_mesh_slices(field)
-    slices_js = "[" * join(("{name: $(_convert_to_js(s.name)), a: $(s.a - 1), b: $(s.b - 1), " *
-                            "u: $(_convert_to_js(s.us)), v: $(_convert_to_js(s.vs)), z: $(_convert_to_js(s.rows))}" for s in slices), ",") * "]"
+    slices_js = "[" * join(("{name: $(_to_js(s.name)), a: $(s.a - 1), b: $(s.b - 1), " *
+                            "u: $(_to_js(s.us)), v: $(_to_js(s.vs)), z: $(_to_js(s.rows))}" for s in slices), ",") * "]"
     terminal_xyz = [collect(coord_by_node[n]) for n in terminal_nodes]
 
     # === terminals: flow of the preterminal edge feeding each terminal (same order as terminal_nodes)
@@ -193,22 +295,22 @@ function write_pressure_report(path, df, field = nothing; mesh_info = nothing, s
     data = """
     const D = {
       slices: $(slices_js),
-      terminal_xyz: $(_convert_to_js(terminal_xyz)),
-      terminal_ids: $(_convert_to_js(terminal_nodes)),
-      terminal_q: $(_convert_to_js(terminal_q)),
-      terminal_dist: $(_convert_to_js(terminal_dist)),
-      id: $(_convert_to_js(id)),
-      nodes: {id: $(_convert_to_js(node_ids)), x: $(_convert_to_js(first.(node_xyz))), y: $(_convert_to_js(getindex.(node_xyz, 2))),
-              z: $(_convert_to_js(last.(node_xyz))), p: $(_convert_to_js(node_p))},
-      seg: {x: $(_convert_to_js(seg_x)), y: $(_convert_to_js(seg_y)), z: $(_convert_to_js(seg_z)), q: $(_convert_to_js(seg_q)),
-            logq: $(_convert_to_js(seg_logq))},
-      back: {x: $(_convert_to_js(back_x)), y: $(_convert_to_js(back_y)), z: $(_convert_to_js(back_z)), q: $(_convert_to_js(back_q))},
-      edges: {i: $(_convert_to_js(first.(edges))), j: $(_convert_to_js(last.(edges))), g: $(_convert_to_js(edge_group)), q: $(_convert_to_js(edge_q)),
-              logq: $(_convert_to_js(edge_logq)),
-              q_gen: $(_convert_to_js(edge_q_gen)), dp: $(_convert_to_js(edge_dp)), dp_gen: $(_convert_to_js(edge_dp_gen)),
-              r: $(_convert_to_js(edge_r)), r_gen: $(_convert_to_js(edge_r_gen)), len: $(_convert_to_js(edge_len)),
-              c: $(_convert_to_js(edge_c))},
-      terminal_p: $(_convert_to_js(terminal_p))
+      terminal_xyz: $(_to_js(terminal_xyz)),
+      terminal_ids: $(_to_js(terminal_nodes)),
+      terminal_q: $(_to_js(terminal_q)),
+      terminal_dist: $(_to_js(terminal_dist)),
+      id: $(_to_js(id)),
+      nodes: {id: $(_to_js(node_ids)), x: $(_to_js(first.(node_xyz))), y: $(_to_js(getindex.(node_xyz, 2))),
+              z: $(_to_js(last.(node_xyz))), p: $(_to_js(node_p))},
+      seg: {x: $(_to_js(seg_x)), y: $(_to_js(seg_y)), z: $(_to_js(seg_z)), q: $(_to_js(seg_q)),
+            logq: $(_to_js(seg_logq))},
+      back: {x: $(_to_js(back_x)), y: $(_to_js(back_y)), z: $(_to_js(back_z)), q: $(_to_js(back_q))},
+      edges: {i: $(_to_js(first.(edges))), j: $(_to_js(last.(edges))), g: $(_to_js(edge_group)), q: $(_to_js(edge_q)),
+              logq: $(_to_js(edge_logq)),
+              q_gen: $(_to_js(edge_q_gen)), dp: $(_to_js(edge_dp)), dp_gen: $(_to_js(edge_dp_gen)),
+              r: $(_to_js(edge_r)), r_gen: $(_to_js(edge_r_gen)), len: $(_to_js(edge_len)),
+              c: $(_to_js(edge_c))},
+      terminal_p: $(_to_js(terminal_p))
     };
     """
 
@@ -337,20 +439,21 @@ function _extract_mesh_slices(field)
 end
 
 """
-    _build_mesh_rows(mesh_info, bc) -> Vector{Tuple{String,String,String}}
+    _build_mesh_rows(mesh_info, bc, liver) -> Vector{Tuple{String,String,String}}
 
 Summary rows `(name, value, unit)` about the mesh: volume in L and in the cube of the mesh
-length unit, share of the liver volume, and the size of the bounding box.
+length unit, share of the liver volume (`liver.volume_L` of the build), and the size of the
+bounding box.
 """
-function _build_mesh_rows(mesh_info, bc)
+function _build_mesh_rows(mesh_info, bc, liver)
     isnothing(mesh_info) && return [("Mesh", "–", "")]
     u = mesh_info.length_unit
     volume_raw = ustrip(uconvert(uparse(u)^3, mesh_info.volume_L * u"L")) # volume in u³
     size = mesh_info.hi .- mesh_info.lo
     return [
         ("Mesh volume", "$(_format_number(mesh_info.volume_L)) L = $(_format_number(volume_raw)) $(u)³", ""),
-        ("Share of the liver volume", isnothing(bc) ? "–" :
-            "$(_format_number(100 * bc.volume_ratio)) % of $(_format_number(LIVER_VOLUME)) L", ""),
+        ("Share of the liver volume", isnothing(bc) || isnothing(liver) ? "–" :
+            "$(_format_number(100 * bc.volume_ratio)) % of $(_format_number(liver.volume_L)) L", ""),
         ("Mesh dimensions (bounding box)", join(_format_number.(size), " × "), u),
     ]
 end
@@ -403,18 +506,6 @@ function _compute_median(v)
     n = length(s)
     return isodd(n) ? s[(n + 1) ÷ 2] : (s[n ÷ 2] + s[n ÷ 2 + 1]) / 2
 end
-
-# number formatting for the summary table
-_format_number(x) = isfinite(x) ? string(round(x; sigdigits = 6)) : "–"
-
-# Julia value -> JavaScript literal (NaN / Inf / missing -> null)
-_convert_to_js(::Missing) = "null"
-_convert_to_js(x::Bool) = string(x)
-_convert_to_js(x::Integer) = string(x)
-_convert_to_js(x::Real) = isfinite(x) ? string(Float64(x)) : "null"
-_convert_to_js(x::AbstractString) = "\"" * escape_string(x) * "\""
-_convert_to_js(t::Tuple) = _convert_to_js(collect(t))
-_convert_to_js(v::AbstractVector) = "[" * join((_convert_to_js(x) for x in v), ",") * "]"
 
 const _PRESSURE_REPORT_CSS = """
 :root { --bg: #ffffff; --fg: #1d1d1f; --muted: #6e6e73; --card: #f5f5f7; --line: #d2d2d7; }

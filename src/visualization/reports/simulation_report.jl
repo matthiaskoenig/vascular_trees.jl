@@ -144,19 +144,6 @@ function write_simulation_report(tree_info, flow_scaling_factor, dt; n_frames::I
 end
 
 """
-    simulation_report_path(tree_info, flow_scaling_factor, dt)
-
-Path of the simulation report in the `reports` folder of the graph (created if needed). As in
-[`simulation_path`](@ref), the flow scaling factor is part of the file name only if it differs
-from 1.0.
-"""
-function simulation_report_path(tree_info, flow_scaling_factor, dt)
-    flow_part = flow_scaling_factor == 1.0 ? "" : "_$(flow_scaling_factor)Q"
-    REPORTS_DIR = mkpath(joinpath(tree_info.GRAPH_DIR, "reports"))
-    return joinpath(REPORTS_DIR, "simulation_report$(flow_part)_$(dt)_dt.html")
-end
-
-"""
     collect_tree_entry(tree_info, tree, prefix, flow_scaling_factor, dt, center, n_frames;
                        marginal, terminals) -> NamedTuple or nothing
 
@@ -351,20 +338,6 @@ function _term_to_js(t)
          frame_times: $(_to_js(t.frame_times)), frames: $(_to_js(t.frames)), lo: $(_to_js(t.lo)), hi: $(_to_js(t.hi)),
          floor: $(_to_js(t.floor))}"""
 end
-
-# number formatting for the text of the page
-_format_number(x) = isfinite(x) ? string(round(x; sigdigits = 6)) : "–"
-
-# Julia value -> JavaScript literal (NaN / Inf / missing -> null); floats with 6 significant
-# digits to keep the page small (duplicate of _convert_to_js in the pressure report)
-_to_js(::Missing) = "null"
-_to_js(::Nothing) = "null"
-_to_js(x::Bool) = string(x)
-_to_js(x::Integer) = string(x)
-_to_js(x::Real) = isfinite(x) ? string(round(Float64(x); sigdigits = 6)) : "null"
-_to_js(x::AbstractString) = "\"" * escape_string(x) * "\""
-_to_js(t::Tuple) = _to_js(collect(t))
-_to_js(v::AbstractVector) = "[" * join((_to_js(x) for x in v), ",") * "]"
 
 # (duplicate of the pressure report CSS, plus the controls and the warning)
 const _SIMULATION_REPORT_CSS = """

@@ -19,7 +19,9 @@ Folders:
 - `io/`       reading the generator files;
 - `graph/`    edge labels, the tree table, volume scaling;
 - `mesh/`     the mesh of the domain (volume, reach);
-- `pressure/` hydraulics, terminal pressure distribution, equations, solve, report.
+- `pressure/` hydraulics, terminal pressure distribution, equations, solve.
+
+The pressure reports are written from the saved files by `Visualization.write_pressure_reports`.
 """
 module TreesProcessing
 
@@ -35,7 +37,6 @@ module TreesProcessing
         SparseArrays,
         GeoIO,
         Meshes,
-        Unitful,
         GeoTables,
         LinearSolve
 
@@ -97,7 +98,6 @@ module TreesProcessing
     include("pressure/equations.jl")
     include("pressure/solve.jl")
     include("pressure/terminal_lp.jl")
-    include("pressure/report.jl")
     include("build_info.jl")
     include("pipeline.jl")
     include("terminal_nodes.jl")

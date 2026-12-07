@@ -1,7 +1,6 @@
 using VascularTrees
-using VascularTrees.TreesProcessing:
-    process_julia_graph,
-    process_terminal_nodes
+using VascularTrees.TreesProcessing: process_julia_graph
+using VascularTrees.Visualization: write_pressure_reports
 
 # Definitions of the available tree configurations (inflow / outflow trees)
 const trees::TreeDefinitions = TreeDefinitions()
@@ -19,6 +18,7 @@ What must be specified (keyword arguments, defaults below):
 1. t_options (tree configurations and numbers of nodes)
 2. pressure_distrib (relative pressure distribution of the terminal nodes over the mesh)
 3. debug (colored log prefixes and the per-subsystem debug messages of VascularTrees)
+4. write_report (HTML pressure report of every tree)
 
 Supported configurations: those in `TreeDefinitions` (src/common/definitions.jl),
 currently "Rectangle_quad" and "Rectangle_trio".
@@ -32,6 +32,11 @@ Inputs (per vascular tree, e.g. A, P, V, B), expected in
 Outputs, in the `graphs/` folder of the graph directory:
 1. `<tree>.arrow` - one table per vascular tree (ODE groups, ids, flows, volumes, ...)
 2. `T.arrow`      - terminal nodes, i.e. the connection points between the trees
+3. `build_info.toml` - settings, inputs, outputs and code version of the build
+
+In the graph directory: `pressure.vtu` / `pressure_volume.vti` (pressure distribution over the
+mesh) and, if `write_report = true`, `reports/pressure_report_<tree>.html` (written from the saved
+files; to rewrite them without rebuilding, call `write_pressure_reports(tree_info)`).
 """
 function main(;
     # === Graph options ===
@@ -57,6 +62,9 @@ function main(;
     ),
     # colored log prefixes; debug = true also shows the per-subsystem debug messages of VascularTrees
     debug = false,
+
+    # HTML pressure report of every tree, written after the build of each graph
+    write_report = true,
 )
     setup_logging(debug = debug)
 
@@ -67,7 +75,8 @@ function main(;
                 TreeStructure(; tree_configuration = tree_configuration, n_node = n_node, tree_components = trees.vascular_trees[tree_configuration])
             @info "Working on $(tree_info.graph_id)"
             # load (.lg and .csv), process and save (as .arrow) each graph (vascular tree)
-            process_julia_graph(tree_info, pressure_distrib) 
+            process_julia_graph(tree_info, pressure_distrib)
+            write_report && write_pressure_reports(tree_info)
         end
     end
 end
