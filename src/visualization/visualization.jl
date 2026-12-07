@@ -2,7 +2,9 @@
     Visualization
 
 Writes the simulation results of every vascular tree as a time-dependent VTKHDF file
-(`PolyData`, VTKHDF version 2.3) that can be opened in ParaView (≥ 5.12).
+(`PolyData`, VTKHDF version 2.3) that can be opened in ParaView (≥ 5.12), and an HTML report of
+the simulation (intervention, terminal edges of every tree in the mesh, see
+[`write_simulation_report`](@ref) in simulation_report.jl).
 
 # Input (per vascular tree, in `<GRAPH_DIR>/`)
 - `graphs/<tree>.arrow` - geometry: node ids and coordinates, edges, flows, volumes
@@ -12,6 +14,7 @@ Writes the simulation results of every vascular tree as a time-dependent VTKHDF 
 
 # Output
 - `<GRAPH_DIR>/vtkhdf/<tree>[_<f>Q]_<dt>_dt.vtkhdf` - see [`vtkhdf_path`](@ref).
+- `<GRAPH_DIR>/reports/simulation_report[_<f>Q]_<dt>_dt.html` - see [`simulation_report_path`](@ref).
 
 # Layout of the VTKHDF file
 - the geometry is static: `Points` (one per node) and `Lines` (one per edge) are stored once and
@@ -25,7 +28,8 @@ The terminal part (`T`) has no geometry of its own and is not written.
 module Visualization
 
     export write_vtkhdf_files,
-        write_vtkhdf
+        write_vtkhdf,
+        write_simulation_report
 
     using DataFrames,
         HDF5
@@ -34,7 +38,17 @@ module Visualization
         load_arrow,
         decompose_lists
 
+    using ..Definitions: ODE_groups, MeshUnits
+    using ..MeshUtils: load_mesh, compute_mesh_center, compute_mesh_triangles
     using ..Simulation: simulation_path
+    using ..PharmacokineticModels: Interventions
+    using ..PharmacokineticModels.Interventions: f_intervention
+
+    # ODE group codes, defined in definitions.jl
+    const groups = ODE_groups()
+
+    # HTML report of the simulation results (intervention, terminal edges in the mesh)
+    include("simulation_report.jl")
 
     """
         write_vtkhdf_files(tree_info, flow_scaling_factor, dt)
@@ -47,12 +61,19 @@ module Visualization
     - `flow_scaling_factor`, `dt`: select the simulation file, must be the values used in
       run_simulations.jl (`dt = sim_options.dt`).
     """
-    function write_vtkhdf_files(tree_info, flow_scaling_factor, dt)
+    function write_vtkhdf_files(tree_info, independent_trees, flow_scaling_factor, dt)
         @info "Writing VTKHDF files..."
-        for vascular_tree ∈ tree_info.vascular_trees
+        if isempty(independent_trees)
+            vascular_trees = tree_info.vascular_trees
+            prefix = ""
+        else
+            vascular_trees = independent_trees
+            prefix = "i"
+        end
+        for vascular_tree ∈ vascular_trees
             graph_df = load_arrow(joinpath(tree_info.GRAPH_DIR, "graphs", "$(vascular_tree).arrow"))
             simulations_df = load_arrow(
-                simulation_path(tree_info, vascular_tree, flow_scaling_factor, dt, "arrow"),
+                simulation_path(tree_info, prefix * vascular_tree, flow_scaling_factor, dt, "arrow"),
             )
             write_vtkhdf(
                 graph_df,

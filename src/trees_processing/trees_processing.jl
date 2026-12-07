@@ -58,6 +58,12 @@ module TreesProcessing
         S_PER_MIN,
         PA_PER_MMHG
 
+    using ..MeshUtils:
+        load_mesh,
+        strip_units,
+        compute_mesh_center,
+        compute_mesh_volume
+
     using ..TableUtils:
         get_extended_vector,
         rows_to_tuples,

@@ -6,6 +6,7 @@ module VascularTrees
     include("common/paths.jl");            @reexport using .Paths
     include("common/units.jl");            @reexport using .Units
     include("common/definitions.jl");      @reexport using .Definitions
+    include("common/mesh.jl");             @reexport using .MeshUtils
     include("common/liver_parameters.jl"); @reexport using .LiverParameters
     include("common/options.jl");          @reexport using .Options
     include("common/table_utils.jl");      @reexport using .TableUtils

@@ -34,7 +34,7 @@ function create_pressure_field(tree_info, pressure_distrib, mesh, reach; grid_di
     GeoIO.save(volume_file, gt_volume)
     @info "Saved $volume_file"
 
-    return (; center = strip_units(centroid(mesh)), grid_xyz = strip_units.(grid_points), pressure = p_points, inside = inside)
+    return (; center = compute_mesh_center(mesh), grid_xyz = strip_units.(grid_points), pressure = p_points, inside = inside)
 end
 
 # shape 1 at the center, → 0 far from it; spread: standard deviation (see `create_distribution_shape`)
@@ -80,7 +80,7 @@ the mesh) for unitless coordinates `x` (in the units of `mesh`), chosen by `pres
 sets the default `length_scale = R / 2` (Gaussian: standard deviation, log-normal: mean).
 """
 function create_distribution_shape(mesh, pressure_distrib, reach)
-    center = strip_units(centroid(mesh))
+    center = compute_mesh_center(mesh)
     if pressure_distrib.id == :gaussian
         spread = something(pressure_distrib.length_scale, reach / 2)
         return x -> compute_gaussian(x, center, spread)

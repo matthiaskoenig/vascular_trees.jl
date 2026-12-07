@@ -46,13 +46,14 @@ scripts/                      # run scripts, each defines main(; options...)
 └── precompile_project.jl     #   precompile workload for building the sysimage
 src/
 ├── VascularTrees.jl          # main module
-├── common/                   # paths, units, tree definitions, liver parameters, options, table utilities, logging
+├── common/                   # paths, units, tree definitions, liver parameters, options, table utilities, logging,
+│                             #   mesh of the domain (loading, surface, volume; shared by trees_processing and visualization)
 ├── trees_processing/         # reading and processing of the generated tree files
 │   ├── trees_processing.jl   #   module TreesProcessing (includes in pipeline order)
 │   ├── pipeline.jl           #   process_julia_graph: one .arrow table (+ pressures, report) per tree
 │   ├── io/                   #   reading the generator files (.lg, edge / node CSVs)
 │   ├── graph/                #   edge labels, tree table, scaling to the mesh volume
-│   ├── mesh/                 #   mesh of the domain: loading, volume, reach
+│   ├── mesh/                 #   mesh of the domain: summary and reach
 │   ├── pressure/             #   hydraulics, terminal pressure distribution, equations, solve, HTML report
 │   └── terminal_nodes.jl     #   T.arrow, terminal nodes connecting the trees
 ├── models/                   # pharmacokinetic ODE models, Jacobians and interventions
@@ -61,7 +62,7 @@ src/
 │   ├── setup/                # ODE parameters and problems
 │   ├── solver/               # time loop and coupling of the trees
 │   └── results/              # saving of solutions and benchmarking
-└── visualization/            # writing of the VTKHDF files
+└── visualization/            # writing of the VTKHDF files, HTML report of the simulation results
 test/                         # test suite: julia --project -e "import Pkg; Pkg.test()"
 ├── runtests.jl               #   entry point, includes the test_*.jl files
 ├── Project.toml              #   test-only dependencies (Test, Aqua, HDF5, ...)
@@ -95,7 +96,8 @@ results/
             │   ├── <tree>.arrow             #   one table per vascular tree
             │   └── T.arrow                  #   terminal nodes connecting the trees
             ├── reports/                     # OUTPUT of build_arrow_graphs.jl
-            │   └── pressure_report_<tree>.html  # solved pressures / flows of every tree
+            │   ├── pressure_report_<tree>.html  # solved pressures / flows of every tree
+            │   └── simulation_report[_<f>Q]_<dt>_dt.html  # write_simulation_report: intervention, terminal edges in the mesh
             ├── pressure.vtu                 # OUTPUT of build_arrow_graphs.jl: distribution on the mesh surface
             ├── pressure_volume.vti          #   distribution on a grid over the mesh (ParaView)
             ├── simulations/                 # OUTPUT of run_simulations.jl

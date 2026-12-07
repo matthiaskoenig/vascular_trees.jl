@@ -1,12 +1,15 @@
 using VascularTrees
-using VascularTrees.Simulation: run_simulations, run_independent_simulation
+using VascularTrees.Simulation:
+    run_simulations,
+    run_independent_simulation
+using VascularTrees.Visualization: write_simulation_report
 
 # Definitions of the available tree configurations (inflow / outflow trees)
 const trees::TreeDefinitions = TreeDefinitions()
 
 """
     main(; t_options, flow_scaling_factors, independent_trees, sim_options, sol_options,
-           additional_sol_options, bench_options, debug)
+           additional_sol_options, bench_options, debug, write_report)
 
 Load graph files in arrow format and run the coupled-tree simulations, or, if
 `independent_trees` is not empty, simulate each of these trees on its own (inflow trees only).
@@ -43,6 +46,10 @@ Outputs:
    and sim_options.save_simulations = true
    (independent runs: `i<tree>[_<f>Q]_simulations_<dt>_dt.arrow`, one file per tree in `independent_trees`)
 2. jrunning_times.csv - if sim_options.benchmark and bench_options.save_running_times = true
+3. `reports/simulation_report[_<f>Q]_<dt>_dt.html` in the graph directory - if `write_report = true`
+   and the simulations were saved: the intervention and the terminal edges of every tree in the
+   mesh, for the coupled and the independent simulations whose files exist (see
+   `write_simulation_report`; to rewrite it without simulating, call that function directly)
 
 Order of the runs: configurations (outermost), number of nodes, flow scaling factors (innermost).
 
@@ -62,7 +69,7 @@ function main(;
     flow_scaling_factors = [1.0], # 1.0/16, 1.0/8, 1.0/4, 1.0/2, 1.0, 1.0*2, 1.0*4, 1.0*8, 1.0*16
     # trees simulated on their own (without the terminal part and the other trees), e.g. ["A", "P"];
     # only inflow trees of the configuration. Empty: the coupled system is simulated.
-    independent_trees::Vector{String} = String["A"], 
+    independent_trees::Vector{String} = String[], 
 
     # === Simulation options ===
     sim_options = SimulationOptions(
@@ -92,6 +99,10 @@ function main(;
 
     # colored log prefixes; debug = true also shows the per-subsystem stages of VascularTrees
     debug = false,
+
+    # HTML report of the saved simulations (intervention, terminal edges in the mesh),
+    # written after the runs of every graph and flow scaling factor
+    write_report = true,
 )
     setup_logging(debug = debug)
 
@@ -131,6 +142,11 @@ function main(;
                     bench_options,
                 )
             end
+        end
+        # only if the simulations were saved (no files with benchmarking or save_simulations = false);
+        # dt of the file names = sim_options.dt
+        if write_report && sim_options.save_simulations && !sim_options.benchmark
+            write_simulation_report(tree_info, flow_scaling_factor, sim_options.dt)
         end
     end
 end

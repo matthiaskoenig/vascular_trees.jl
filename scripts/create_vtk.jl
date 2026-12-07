@@ -34,7 +34,7 @@ function main(;
     # === Graph options ===
     # options for graph, i.e., number of nodes and type of tree
     t_options = TreeOptions(
-        n_nodes = [10000, 1000000],  #, 100, 1000, 10000, 100000, 1000000
+        n_nodes = [10, 100, 1000, 10000],  #, 100, 1000, 10000, 100000, 1000000
         tree_configurations = [
             "Rectangle_quad",
             #"Rectangle_trio",
@@ -46,6 +46,10 @@ function main(;
     dt = 0.02,
     # colored log prefixes; debug = true also shows the per-subsystem stages of VascularTrees
     debug = false,
+
+    # trees simulated on their own (without the terminal part and the other trees), e.g. ["A", "P"];
+    # only inflow trees of the configuration. Empty: the coupled system is simulated.
+    independent_trees::Vector{String} = String["A", "P"], 
 )
     setup_logging(debug = debug)
 
@@ -58,7 +62,7 @@ function main(;
         tree_info =
             TreeStructure(; tree_configuration = tree_configuration, n_node = n_node, tree_components = trees.vascular_trees[tree_configuration])
         @info "Working on $(tree_info.graph_id)"
-        write_vtkhdf_files(tree_info, flow_scaling_factor, dt)
+        write_vtkhdf_files(tree_info, independent_trees, flow_scaling_factor, dt)
     end
 end
 
