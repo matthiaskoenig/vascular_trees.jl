@@ -45,7 +45,7 @@ function run_independent_simulation(
         # nothing is stored when benchmarking (see integrate_independent!): no temporary file
         Matrix{Float64}(undef, n_states, 0)
     else
-        @info "Preallocating solution ($n_states states × $n_time_points time points)"
+        @info "Preallocating solution ($n_states states * $n_time_points time points)"
         check_disk_space(tree_info, n_states, n_time_points, sim_options)
         mmap_solution(tree_info, file_id, n_states, n_time_points)
     end

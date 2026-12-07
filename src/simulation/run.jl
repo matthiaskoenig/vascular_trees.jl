@@ -60,7 +60,7 @@ function run_simulations(
             insert!(solutions, graph_subsystem, Matrix{Float64}(undef, n, 0))
         end
     else
-        @info "Preallocating solutions ($(sum(n_states)) states × $n_time_points time points)"
+        @info "Preallocating solutions ($(sum(n_states)) states * $n_time_points time points)"
         check_disk_space(tree_info, sum(n_states), n_time_points, sim_options)
         for (graph_subsystem, n) in pairs(n_states)
             insert!(solutions, graph_subsystem, mmap_solution(tree_info, graph_subsystem, n, n_time_points))

@@ -53,7 +53,7 @@ function fit_tree_radii!(df, mesh, pressure_distrib, scaling, reach; tol = 1e-8)
     # root edge: the single neighbor of the marginal edge
     k = findfirst(==(groups.marginal), df.ODE_groups)
     root_edge = (df.is_inflow[1] ? df.successors[k] : df.predecessors[k])[1]
-    @info "Tree $(id): radii × λ = $(round(λ; sigdigits = 4)), Q = $(Q) L/min (target $(Q_target)), " *
+    @info "Tree $(id): radii * λ = $(round(λ; sigdigits = 4)), Q = $(Q) L/min (target $(Q_target)), " *
         "r_root = $(round(df.radius_scaled_mm[root_edge]; sigdigits = 4)) mm " *
         "(LiverRadii · s^(1/3): $(round(LiverRadii().root_mm[id] * scaling.volume_ratio^(1 / 3); sigdigits = 4)) mm)"
     return λ

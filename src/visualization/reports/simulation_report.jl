@@ -21,7 +21,7 @@ The page contains:
 - **Intervention**: the infusion rate `f_intervention(t)` (mmol/min) on a fine time grid and the
   cumulative dose (mmol); for the chosen run, the concentration of the marginal element of every
   inflow tree from the simulation file next to `f(t) / Q_root` of the current graph (`Q_root`: flow
-  of the root edge × flow scaling factor, as in `dose_concentration`). The root flow the simulation
+  of the root edge * flow scaling factor, as in `dose_concentration`). The root flow the simulation
   used, `f(t) / stored value`, is compared with the one of the graph: if they differ by more than
   0.1 %, the simulation was run with another version of the graph (or another intervention) and a
   warning is shown on the page and in the log;
@@ -239,7 +239,7 @@ end
 """
     summarize_values(values, times, n_frames) -> NamedTuple
 
-Summary of `values` (species × stored time point) for the report:
+Summary of `values` (species * stored time point) for the report:
 - `bands`: min, 5 %, median, 95 %, max and mean over the species at every stored time point;
 - `frame_times` / `frames`: the values of all species at `n_frames` time points (see
   [`select_frames`](@ref));
@@ -279,7 +279,7 @@ end
 # stored time points: columns t_<time> of a simulation table
 _parse_times(simulations_df) = parse.(Float64, chopprefix.(names(simulations_df)[2:end], "t_"))
 
-# values of the rows `rows` of a simulation table: row × stored time point
+# values of the rows `rows` of a simulation table: row * stored time point
 function _read_rows(simulations_df, rows)
     time_columns = eachcol(simulations_df)[2:end]
     values = Matrix{Float64}(undef, length(rows), length(time_columns))
@@ -403,7 +403,7 @@ function statLines(v) {
   };
 }
 
-// colorbar ticks of a log10 scale between lo and hi: 1, 2, 5 × 10^e (only decades if there are
+// colorbar ticks of a log10 scale between lo and hi: 1, 2, 5 * 10^e (only decades if there are
 // many), evenly spaced values if the range is narrower than that; labels in mmol/L
 function logTicks(lo, hi) {
   let vals = [];

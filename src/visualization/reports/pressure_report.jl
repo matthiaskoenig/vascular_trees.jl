@@ -107,7 +107,7 @@ Write a stand-alone HTML page to `path` with the solved pressures and flows of o
 or outflow; outflow edges are reversed, so in both cases edges follow the blood).
 `df` is the tree table after `fit_tree_radii!`, i.e. with the columns
 `nodes_pressures_mmHg`, `pressure_drops_mmHg` and `pressure_flows_L_per_min`.
-`radius_fit` is the factor λ of `fit_tree_radii!` (all radii × λ so that Q = `LiverFlows` · s).
+`radius_fit` is the factor λ of `fit_tree_radii!` (all radii * λ so that Q = `LiverFlows` · s).
 `terminal_method` and `min_pressure_drop` are those of `PressureDistribution`; the summary shows
 how many terminals differ from their distribution value (column `nodes_target_pressures_mmHg`).
 `liver` holds the liver values of the build: `root_radius_mm` (`LiverRadii` of this tree) and
@@ -166,7 +166,7 @@ function _render_pressure_report(path, df, field = nothing; mesh_info = nothing,
     # solved: q = c·(p_i - p_j) of the pressure system
     edge_q = df.pressure_flows_L_per_min[edge_rows]
     edge_dp = df.pressure_drops_mmHg[edge_rows]
-    # generator: flow set by the tree generator × s (not used by the pressure system), and the
+    # generator: flow set by the tree generator * s (not used by the pressure system), and the
     # pressure drop of that flow through the same final conductances
     edge_q_gen = df.flows_scaled_L_per_min[edge_rows]
     edge_c = df.conductances_scaled_L_per_mmHg_min[edge_rows] # final (s, k, λ)
@@ -387,7 +387,7 @@ function _render_pressure_report(path, df, field = nothing; mesh_info = nothing,
         <h2 class="section">Solved vs. generator</h2>
         <p class="note"><b>Solved</b>: q = c·(p<sub>i</sub> − p<sub>j</sub>) from the pressure system
         (root and terminal pressures fixed, final conductances). <b>Generator</b>: the flow the tree
-        generator assigned to each edge when it grew the tree, × s (share of the liver volume); it
+        generator assigned to each edge when it grew the tree, * s (share of the liver volume); it
         does not know the terminal pressure field. Generator Δp = generator flow / final conductance,
         i.e. both sit in the same tree and differ only in how the flow is distributed.
         Points on the dashed line: solved = generator.</p>
@@ -454,7 +454,7 @@ function _build_mesh_rows(mesh_info, bc, liver)
         ("Mesh volume", "$(_format_number(mesh_info.volume_L)) L = $(_format_number(volume_raw)) $(u)³", ""),
         ("Share of the liver volume", isnothing(bc) || isnothing(liver) ? "–" :
             "$(_format_number(100 * bc.volume_ratio)) % of $(_format_number(liver.volume_L)) L", ""),
-        ("Mesh dimensions (bounding box)", join(_format_number.(size), " × "), u),
+        ("Mesh dimensions (bounding box)", join(_format_number.(size), " * "), u),
     ]
 end
 
@@ -463,12 +463,12 @@ end
 
 Summary rows `(name, value, unit)` with all scaling factors and, as a spot check, the root vessel
 at every step. Three factors, applied in this order:
-- s = V_mesh / V_liver (mesh volume, `bc` from [`compute_volume_scaling`](@ref)): flow × s,
-  radius × s^(1/3), conductance × s^(4/3), vessel volume × s^(2/3);
-- k = `LiverRadii` / r₀ (root radius of the generator tree r₀): radius × k, conductance × k⁴,
-  vessel volume × k²;
-- λ (fit of [`fit_tree_radii!`](@ref), solved Q = `LiverFlows` · s): radius × λ, conductance × λ⁴,
-  vessel volume × λ².
+- s = V_mesh / V_liver (mesh volume, `bc` from [`compute_volume_scaling`](@ref)): flow * s,
+  radius * s^(1/3), conductance * s^(4/3), vessel volume * s^(2/3);
+- k = `LiverRadii` / r₀ (root radius of the generator tree r₀): radius * k, conductance * k⁴,
+  vessel volume * k²;
+- λ (fit of [`fit_tree_radii!`](@ref), solved Q = `LiverFlows` · s): radius * λ, conductance * λ⁴,
+  vessel volume * λ².
 `k` is the row of the root vessel: the real edge next to the marginal edge, i.e. its successor in
 an inflow tree (marginal `(0, root)`) or its predecessor in an outflow tree (marginal `(root, 0)`).
 """
@@ -479,13 +479,13 @@ function _build_scaling_rows(df, bc, k, λ)
     steps(x, f1, f2) = "$(_format_number(x)) → $(_format_number(x * f1)) → $(_format_number(x * f1 * f2))"
     return [
         ("Mesh: s = V_mesh / V_liver", _format_number(s), ""),
-        ("Mesh: flow × s, radius × s^(1/3), conductance × s^(4/3), volume × s^(2/3)",
+        ("Mesh: flow * s, radius * s^(1/3), conductance * s^(4/3), volume * s^(2/3)",
             join(_format_number.((bc.flow_factor, s^(1 / 3), s^(4 / 3), s^(2 / 3))), ", "), ""),
         ("Root radius: k = LiverRadii / r₀", _format_number(k_r), ""),
-        ("Root radius: radius × k, conductance × k⁴, volume × k²",
+        ("Root radius: radius * k, conductance * k⁴, volume * k²",
             join(_format_number.((k_r, k_r^4, k_r^2)), ", "), ""),
         ("Fit to LiverFlows: λ = (Q_target / Q)^(1/4)", _format_number(λ), ""),
-        ("Fit: radius × λ, conductance × λ⁴, volume × λ²",
+        ("Fit: radius * λ, conductance * λ⁴, volume * λ²",
             join(_format_number.((λ, λ^4, λ^2)), ", "), ""),
         ("Total: radius / conductance / volume factor",
             join(_format_number.((bc.radius_factor * λ, bc.conductance_factor * λ^4, bc.vessel_volume_factor * λ^2)), " / "), ""),
@@ -494,7 +494,7 @@ function _build_scaling_rows(df, bc, k, λ)
         ("Root vessel conductance (generator → s, k → final, λ)",
             steps(c_gen, bc.conductance_factor, λ^4) *
             " (table: $(_format_number(df.conductances_scaled_L_per_mmHg_min[k])))", "L/(mmHg·min)"),
-        ("Root vessel flow (generator → × s → solved)",
+        ("Root vessel flow (generator → * s → solved)",
             "$(_format_number(df.flows_L_per_min[k])) → $(_format_number(df.flows_scaled_L_per_min[k])) → " *
             "$(_format_number(df.pressure_flows_L_per_min[k]))", "L/min"),
     ]

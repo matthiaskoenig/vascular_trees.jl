@@ -75,7 +75,7 @@ module MeshUtils
     Divergence theorem: every triangle `(a, b, c)` of the surface (see [`compute_mesh_triangles`](@ref))
     adds the signed volume of the tetrahedron `(o, a, b, c)`:
 
-        V = |Σ (a - o) · ((b - o) × (c - o))| / 6
+        V = |Σ (a - o) · ((b - o) * (c - o))| / 6
 
     `o` is the centroid of the mesh (any point gives the same result for a closed surface, a point
     close to the mesh reduces rounding errors). `abs` makes the result independent of whether
@@ -97,7 +97,7 @@ module MeshUtils
         return ustrip(uconvert(u"L", volume_raw * length_unit^3))
     end
 
-    # a · (b × c)
+    # a · (b * c)
     _compute_triple_product(a, b, c) =
         a[1] * (b[2] * c[3] - b[3] * c[2]) -
         a[2] * (b[1] * c[3] - b[3] * c[1]) +
