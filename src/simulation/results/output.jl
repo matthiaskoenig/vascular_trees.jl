@@ -1,23 +1,4 @@
 """
-    simulation_path(tree_info, graph_subsystem, flow_scaling_factor, dt, format)
-
-Path of the ARROW file with the simulation of `graph_subsystem`. The flow scaling factor
-is part of the file name only if it differs from 1.0.
-"""
-function simulation_path(tree_info, graph_subsystem, flow_scaling_factor, dt, format::String)
-    flow_part = flow_scaling_factor == 1.0 ? "" : "_$(flow_scaling_factor)Q"
-    SIM_DIR = joinpath(
-        tree_info.GRAPH_DIR,
-        "simulations"
-    )
-    mkpath(SIM_DIR)
-    return joinpath(
-        SIM_DIR,
-        "$(graph_subsystem)$(flow_part)_simulations_$(dt)_dt.$(format)",
-    )
-end
-
-"""
     mmap_path(tree_info, graph_subsystem)
 
 Path of the temporary file that holds the solution of `graph_subsystem` during the simulation
@@ -108,6 +89,7 @@ function save_solutions(solutions, species_ids, times, tree_info, dt, flow_scali
             copycols = false,
         )
         paths[graph_subsystem] = simulation_path(tree_info, graph_subsystem, flow_scaling_factor, dt, "arrow")
+        mkpath(dirname(paths[graph_subsystem]))
         save_as_arrow(table, paths[graph_subsystem]; metadata = metadata)
     end
     return paths
@@ -133,6 +115,7 @@ function save_independent_solution(file_id, solution, species_ids, times, tree_i
         copycols = false,
     )
     path = simulation_path(tree_info, file_id, flow_scaling_factor, dt, "arrow")
+    mkpath(dirname(path))
     save_as_arrow(table, path; metadata = metadata)
     return path
 end

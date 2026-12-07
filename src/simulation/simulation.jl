@@ -43,6 +43,7 @@ module Simulation
         Mmap,
         TOML
 
+    using ..Paths: simulation_path
     using ..Definitions: FlowDirections, ODE_groups, VascularTreeParameters
     using ..Provenance: environment_info, struct_to_dict, to_toml_value, file_entry, toml_string, write_build_info
     using ..Benchmarking: save_times_as_csv

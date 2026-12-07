@@ -49,6 +49,10 @@ module TreesProcessing
         ODE_groups,
         TreeStructure
 
+    using ..GraphUtils:
+        get_root_node,
+        get_terminal_node
+
     using ..LiverParameters:
         LiverPressures,
         LiverFlows,

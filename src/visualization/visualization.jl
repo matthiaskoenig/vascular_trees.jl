@@ -34,8 +34,8 @@ module Visualization
     using ..Definitions: ODE_groups, MeshUnits
     using ..MeshUtils: load_mesh, compute_mesh_center, compute_mesh_triangles, strip_units
     using ..Provenance: file_sha256
-    using ..TreesProcessing: get_terminal_node, get_root_node
-    using ..Simulation: simulation_path
+    using ..Paths: simulation_path
+    using ..GraphUtils: get_terminal_node, get_root_node
     using ..PharmacokineticModels: Interventions
     using ..PharmacokineticModels.Interventions: f_intervention
 
