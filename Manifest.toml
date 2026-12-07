@@ -2,7 +2,7 @@
 
 julia_version = "1.13.1"
 manifest_format = "2.1"
-project_hash = "e36df388ae4c4659cbba1424355d65701006c06f"
+project_hash = "913582d74230b084cf0f8b9d693974dc77d19cdf"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -3318,7 +3318,7 @@ uuid = "4004b06d-e244-455f-a6ce-a5f9919cc534"
 version = "1.0.2"
 
 [[deps.VascularTrees]]
-deps = ["Arrow", "CSV", "DataFrames", "Dates", "Dictionaries", "GeoIO", "GeoTables", "HDF5", "HiGHS", "JuMP", "LinearSolve", "Meshes", "Mmap", "OrdinaryDiffEq", "Parameters", "ProgressMeter", "Reexport", "SHA", "SciMLBase", "SparseArrays", "StyledStrings", "Sundials", "TOML", "Tables", "TimerOutputs", "Unitful"]
+deps = ["Arrow", "CSV", "DataFrames", "Dates", "Dictionaries", "GeoIO", "GeoTables", "HDF5", "HiGHS", "JuMP", "LinearSolve", "Meshes", "Mmap", "OrdinaryDiffEq", "Parameters", "ProgressMeter", "Reexport", "SHA", "SciMLBase", "SparseArrays", "Sundials", "TOML", "Tables", "TimerOutputs", "Unitful"]
 path = "."
 uuid = "87ddc3cc-728b-4545-b71e-e2b9cf7abe66"
 version = "0.1.0"

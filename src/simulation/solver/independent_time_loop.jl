@@ -49,9 +49,8 @@ function solve_independent_tree!(
     # (tmax + 2dt as margin so that float drift in t never steps past tf)
     tspan = (tmin, tmax + 2dt)
 
-    integrator = stage("setting up integrator") do
-        init_subsystem(id, u0, p, tspan, sol_options, integrator_options, true)
-    end
+    @info "Setting up integrator"
+    integrator = init_subsystem(id, u0, p, tspan, sol_options, integrator_options, true)
 
     progress = Progress(
         Int(sim_options.steps);
@@ -62,10 +61,9 @@ function solve_independent_tree!(
     )
     save_criteria = (abstol = sim_options.save_abstol, reltol = sim_options.save_reltol,
                     max_gap = sim_options.save_max_gap)
-    return stage("integration ($(sim_options.steps) steps)") do
-        integrate_independent!(integrator, solution, tmin, dt, sim_options.steps + 1,
-                !sim_options.benchmark, save_criteria, progress)
-    end
+    @info "Integrating ($(sim_options.steps) steps)"
+    return integrate_independent!(integrator, solution, tmin, dt, sim_options.steps + 1,
+            !sim_options.benchmark, save_criteria, progress)
 end
 
 """

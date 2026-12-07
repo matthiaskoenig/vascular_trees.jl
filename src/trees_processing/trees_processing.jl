@@ -76,7 +76,7 @@ module TreesProcessing
         load_arrow
 
     using ..Provenance:
-        run_info,
+        environment_info,
         struct_to_dict,
         to_toml_value,
         file_entry,

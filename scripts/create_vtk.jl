@@ -44,7 +44,7 @@ function main(;
     flow_scaling_factors = [1.0], # 1.0/16, 1.0/8, 1.0/4, 1.0/2, 1.0, 1.0*2, 1.0*4, 1.0*8, 1.0*16
     # time step of the simulations [min], part of the simulation file names
     dt = 0.02,
-    # colored log prefixes; debug = true also shows the per-subsystem stages of VascularTrees
+    # colored log prefixes; debug = true also shows the per-subsystem debug messages of VascularTrees
     debug = false,
 
     # trees simulated on their own (without the terminal part and the other trees), e.g. ["A", "P"];

@@ -45,10 +45,9 @@ function run_independent_simulation(
         # nothing is stored when benchmarking (see integrate_independent!): no temporary file
         Matrix{Float64}(undef, n_states, 0)
     else
-        stage("preallocating solution ($n_states states * $n_time_points time points)") do
-            check_disk_space(tree_info, n_states, n_time_points, sim_options)
-            mmap_solution(tree_info, file_id, n_states, n_time_points)
-        end
+        @info "Preallocating solution ($n_states states × $n_time_points time points)"
+        check_disk_space(tree_info, n_states, n_time_points, sim_options)
+        mmap_solution(tree_info, file_id, n_states, n_time_points)
     end
 
     try
@@ -91,6 +90,12 @@ function run_independent_simulation(
             end
             reset_timer!(to)
         else
+            # settings, inputs (graph build) and code version of this run, collected before the
+            # solve (warnings about the graph come first); written only if the results are saved
+            info = sim_options.save_simulations ?
+                collect_run_info(tree_info, file_id, [tree], sim_options, sol_options,
+                                 additional_sol_options, flow_scaling_factor; tree = tree) : nothing
+            started = time()
             # stored time points (adaptive saving, see integrate_independent!)
             times = solve_independent_tree!(
                 tree,
@@ -101,14 +106,22 @@ function run_independent_simulation(
                 sol_options,
                 additional_sol_options,
             )
-            @info "Stored $(length(times)) of $(n_time_points) time points"
+            duration = time() - started
+            @info "Simulation finished in $(round(duration; digits = 2)) s: " *
+                  "stored $(length(times)) of $(n_time_points) time points"
             if sim_options.save_simulations
+                info["simulation"]["duration_s"] = duration
+                info["simulation"]["n_stored_time_points"] = length(times)
                 # only the stored columns, the rest of the preallocated matrix is unused
                 stored_solution = view(solution, :, 1:length(times))
-                stage("saving results") do
-                    save_independent_solution(file_id, stored_solution, p.species_ids, times,
-                                              tree_info, sim_options.dt, flow_scaling_factor)
-                end
+                @info "Saving results"
+                path = save_independent_solution(file_id, stored_solution, p.species_ids, times,
+                                                 tree_info, sim_options.dt, flow_scaling_factor;
+                                                 metadata = Dict("run_info" => toml_string(info)))
+                # written last: only runs whose results were saved have a run info
+                info["outputs"] = Dict{String,Any}(file_id => subsystem_output_info(path, n_states))
+                write_build_info(run_info_path(tree_info, file_id, flow_scaling_factor, sim_options.dt), info;
+                                 what = "simulation run")
             end
         end
     finally

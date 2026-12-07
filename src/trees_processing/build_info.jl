@@ -28,7 +28,7 @@ function collect_build_info(tree_info, pressure_distrib, mesh_info)
         )
     end
 
-    build_info = run_info()
+    build_info = environment_info()
     merge!(build_info, Dict{String,Any}(
         "tree" => Dict{String,Any}(
             "tree_configuration" => tree_info.tree_configuration,

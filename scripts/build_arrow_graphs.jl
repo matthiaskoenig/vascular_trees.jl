@@ -18,7 +18,7 @@ Run: `julia --project scripts/build_arrow_graphs.jl`, or in the REPL
 What must be specified (keyword arguments, defaults below):
 1. t_options (tree configurations and numbers of nodes)
 2. pressure_distrib (relative pressure distribution of the terminal nodes over the mesh)
-3. debug (colored log prefixes and the per-subsystem stages of VascularTrees)
+3. debug (colored log prefixes and the per-subsystem debug messages of VascularTrees)
 
 Supported configurations: those in `TreeDefinitions` (src/common/definitions.jl),
 currently "Rectangle_quad" and "Rectangle_trio".
@@ -55,7 +55,7 @@ function main(;
         terminal_method = :lp_l1,
         min_pressure_drop_mmHg = 1e-4,
     ),
-    # colored log prefixes; debug = true also shows the per-subsystem stages of VascularTrees
+    # colored log prefixes; debug = true also shows the per-subsystem debug messages of VascularTrees
     debug = false,
 )
     setup_logging(debug = debug)

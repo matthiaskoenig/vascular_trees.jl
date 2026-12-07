@@ -86,40 +86,45 @@ end
 
 
 """
-    save_solutions(solutions, species_ids, times, tree_info, dt, flow_scaling_factor)
+    save_solutions(solutions, species_ids, times, tree_info, dt, flow_scaling_factor; metadata = nothing)
+        -> Dict{String,String}
 
 Save the solution of every subsystem as an ARROW table with one row per species: column
 `species_ids`, then one column per stored time point named `t_<time>` (`times[k]` for
 column `k` of `solutions[graph_subsystem]`). With adaptive saving the time points are not
-equally spaced. See [`simulation_path`](@ref) for the file names.
+equally spaced. See [`simulation_path`](@ref) for the file names. `metadata` (e.g. the run info)
+is stored in every file. Returns the path of every subsystem's file.
 
 The columns are passed to Arrow as views (`copycols = false`), without an intermediate copy.
 """
-function save_solutions(solutions, species_ids, times, tree_info, dt, flow_scaling_factor)
+function save_solutions(solutions, species_ids, times, tree_info, dt, flow_scaling_factor; metadata = nothing)
     # rounded, so that float noise of tmin + k*dt does not end up in the column names
     column_names = ["species_ids"; ["t_$(round(t; digits = 10))" for t in times]]
+    paths = Dict{String,String}()
     for (graph_subsystem, solution) in pairs(solutions)
         table = DataFrame(
             AbstractVector[species_ids[graph_subsystem], eachcol(solution)...],
             column_names;
             copycols = false,
         )
-        save_as_arrow(
-            table,
-            simulation_path(tree_info, graph_subsystem, flow_scaling_factor, dt, "arrow"),
-        )
+        paths[graph_subsystem] = simulation_path(tree_info, graph_subsystem, flow_scaling_factor, dt, "arrow")
+        save_as_arrow(table, paths[graph_subsystem]; metadata = metadata)
     end
+    return paths
 end
 
 """
-    save_independent_solution(file_id, solution, species_ids, times, tree_info, dt, flow_scaling_factor)
+    save_independent_solution(file_id, solution, species_ids, times, tree_info, dt, flow_scaling_factor;
+                              metadata = nothing) -> path
 
 Save the solution of a single tree simulated independently (see `run_independent_simulation`)
 as an ARROW table, in the same format as [`save_solutions`](@ref): column `species_ids`, then one
 column `t_<time>` per stored time point. `file_id` is the subsystem part of the file name
-(`"iA"` for tree `A`), so the file does not overwrite the result of the coupled run.
+(`"iA"` for tree `A`), so the file does not overwrite the result of the coupled run. `metadata`
+(e.g. the run info) is stored in the file. Returns the path of the file.
 """
-function save_independent_solution(file_id, solution, species_ids, times, tree_info, dt, flow_scaling_factor)
+function save_independent_solution(file_id, solution, species_ids, times, tree_info, dt, flow_scaling_factor;
+                                   metadata = nothing)
     # rounded, so that float noise of tmin + k*dt does not end up in the column names
     column_names = ["species_ids"; ["t_$(round(t; digits = 10))" for t in times]]
     table = DataFrame(
@@ -127,10 +132,9 @@ function save_independent_solution(file_id, solution, species_ids, times, tree_i
         column_names;
         copycols = false,
     )
-    save_as_arrow(
-        table,
-        simulation_path(tree_info, file_id, flow_scaling_factor, dt, "arrow"),
-    )
+    path = simulation_path(tree_info, file_id, flow_scaling_factor, dt, "arrow")
+    save_as_arrow(table, path; metadata = metadata)
+    return path
 end
 
 

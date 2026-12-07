@@ -2,28 +2,19 @@
     LogUtils
 
 Log formatting of VascularTrees: color-blind friendly colors of the log prefixes
-(`log_metafmt`, set as the global logger by `setup_logging` in the run scripts) and logging of
-the stages of a run with their running times (`stage`).
+(`log_metafmt`, set as the global logger by `setup_logging` in the run scripts).
 """
 module LogUtils
-    export log_metafmt, 
-        setup_logging, 
-        stage
+    export log_metafmt,
+        setup_logging
 
-    using StyledStrings
-    # Logging is not a dependency of the package; its log levels, macros and loggers are in Base
-    using Base.CoreLogging: 
-        @logmsg, 
-        Debug, 
-        Info, 
-        Warn, 
-        Error, 
-        ConsoleLogger, 
+    # Logging is not a dependency of the package; its log levels and loggers are in Base
+    using Base.CoreLogging:
+        Info,
+        Warn,
+        Error,
+        ConsoleLogger,
         global_logger
-
-    # Okabe-Ito orange and sky blue
-    const STAGE_START_COLOR = "#E69F00"
-    const STAGE_END_COLOR = "#56B4E9"
 
     """
         log_metafmt(level, _module, group, id, file, line)
@@ -47,7 +38,7 @@ module LogUtils
         setup_logging(; debug = false) -> previous logger
 
     Set the global logger to a `ConsoleLogger` with [`log_metafmt`](@ref); `debug = true` also
-    shows the Debug-level stages of VascularTrees (see [`stage`](@ref)).
+    shows the Debug-level messages of VascularTrees (e.g. per subsystem of a simulation).
 
     Called explicitly in the run scripts, not when the package is loaded: it replaces the logger
     of the whole session (REPL, VS Code, tests).
@@ -55,30 +46,6 @@ module LogUtils
     function setup_logging(; debug::Bool = false)
         debug && (ENV["JULIA_DEBUG"] = "VascularTrees")
         return global_logger(ConsoleLogger(stderr; meta_formatter = log_metafmt))
-    end
-
-    """
-        stage(f, name; debug = false)
-
-    Log the start of the stage `name`, run `f()` and log its end with the running time, the
-    allocated memory and the GC time. Returns the result of `f()`.
-
-    The start is logged before `f()` runs, so a long stage is visible while it is running.
-    Main stages are logged at `Info` level; `debug = true` logs at `Debug` level (fine-grained
-    stages, e.g. per subsystem), shown only with `ENV["JULIA_DEBUG"] = "VascularTrees"`.
-
-    Colors (Okabe-Ito palette, color-blind friendly; start and end also differ by the symbol):
-    start `▶` orange, end `✔` sky blue. They are shown only in a terminal, log files get
-    plain text.
-    """
-    function stage(f, name; debug::Bool = false)
-        level = debug ? Debug : Info
-        @logmsg level styled"{(fg=$STAGE_START_COLOR):▶} {bold:$name}"
-        stats = @timed f()
-        @logmsg level styled"$(round(stats.time; digits = 2)) s, \
-                             $(Base.format_bytes(stats.bytes)) allocated, \
-                             $(round(stats.gctime; digits = 2)) s GC"
-        return stats.value
     end
 
 end

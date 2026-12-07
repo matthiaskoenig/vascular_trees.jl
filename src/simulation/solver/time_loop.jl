@@ -58,18 +58,14 @@ function solve_tree!(
     # (tmax + 2dt as margin so that float drift in t never steps past tf)
     tspan = (tmin, tmax + 2dt)
 
-    # no assignments to the outer names inside the closure (they would be boxed)
-    integrators, integrator_terminal = stage("setting up integrators") do
-        (
-            # setup integrators for tree problems
-            dictionary(
-                id => init_subsystem(id, u0[id], p[id], tspan, sol_options, integrator_options)
-                for id in keys(u0)
-            ),
-            # setup integrator for terminal node problem
-            init_subsystem("T", u0_terminal, p_terminal, tspan, sol_options, integrator_options),
-        )
-    end
+    @info "Setting up integrators"
+    # integrators of the tree problems
+    integrators = dictionary(
+        id => init_subsystem(id, u0[id], p[id], tspan, sol_options, integrator_options)
+        for id in keys(u0)
+    )
+    # integrator of the terminal node problem
+    integrator_terminal = init_subsystem("T", u0_terminal, p_terminal, tspan, sol_options, integrator_options)
 
     ids = collect(keys(integrators))
     tree_bindings = [(integ = integrators[id], sol = solutions[id], sidx = synch_idxs[id],
@@ -90,12 +86,10 @@ function solve_tree!(
     )
     save_criteria = (abstol = sim_options.save_abstol, reltol = sim_options.save_reltol,
                     max_gap = sim_options.save_max_gap)
-    return stage("integration ($(sim_options.steps) steps)") do
-        integrate!(solutions["T"], integrator_terminal, size(p_terminal.flow_values, 1),
-                inflow_rows, tree_bindings, tmin, dt, sim_options.steps + 1,
-                !sim_options.benchmark, save_criteria, progress)
-    end
-
+    @info "Integrating ($(sim_options.steps) steps)"
+    return integrate!(solutions["T"], integrator_terminal, size(p_terminal.flow_values, 1),
+            inflow_rows, tree_bindings, tmin, dt, sim_options.steps + 1,
+            !sim_options.benchmark, save_criteria, progress)
 end
 
 """
@@ -104,19 +98,18 @@ end
 
 Build the problem of the subsystem `id` (see [`subsystem_problem`](@ref)) and initialize its
 integrator. Shared by the coupled ([`solve_tree!`](@ref)) and the independent
-([`solve_independent_tree!`](@ref)) simulation. Both steps are logged as `Debug` stages (see [`stage`](@ref)), with the number of
-species and, with the analytic Jacobian, the number of stored Jacobian entries.
+([`solve_independent_tree!`](@ref)) simulation. Logged at `Debug` level (shown with
+`debug = true`): the number of species and, with the analytic Jacobian, the number of stored
+Jacobian entries.
 """
 function init_subsystem(id, u0_sub, p_sub, tspan, sol_options, integrator_options,
                         independent_simulation::Bool = false)
-    problem = stage("problem $id ($(length(u0_sub)) species)"; debug = true) do
-        subsystem_problem(u0_sub, p_sub, tspan, sol_options.compute_jacobian, independent_simulation)
-    end
+    @debug "Problem $id ($(length(u0_sub)) species)"
+    problem = subsystem_problem(u0_sub, p_sub, tspan, sol_options.compute_jacobian, independent_simulation)
     J = problem.f.jac_prototype
     J === nothing || @debug "Jacobian $id: $(nnz(J)) stored entries"
-    return stage("init $id"; debug = true) do
-        init(problem, sol_options.solver; integrator_options...)
-    end
+    @debug "Init $id"
+    return init(problem, sol_options.solver; integrator_options...)
 end
 
 """

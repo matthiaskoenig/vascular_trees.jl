@@ -17,8 +17,13 @@ Subsystem = vascular tree (e.g. "A") or the terminal part ("T").
 (without the terminal part and the other trees, see `solve_independent_tree!`); its result is
 saved as `i<tree>_simulations_<dt>_dt.arrow`.
 
-The stages are logged with their running times (see `stage`); per-subsystem stages are logged
-at `Debug` level, shown with `ENV["JULIA_DEBUG"] = "VascularTrees"`.
+Every saved run also writes its settings, inputs (graph build) and code version to
+`simulations/<run_id>[_<f>Q]_run_info_<dt>_dt.toml` (`coupled` or `i<tree>`) (see `results/run_info.jl`), stored as Arrow
+metadata `run_info` in its simulation files as well.
+
+The steps are logged with `@info` (the wall time of the solve when it ends); per-subsystem
+messages are logged at `Debug` level, shown with `ENV["JULIA_DEBUG"] = "VascularTrees"`
+(`debug = true` in the run scripts).
 """
 module Simulation
 
@@ -35,15 +40,16 @@ module Simulation
         Arrow,
         SparseArrays,
         Sundials,
-        Mmap
+        Mmap,
+        TOML
 
     using ..Definitions: FlowDirections, ODE_groups, VascularTreeParameters
+    using ..Provenance: environment_info, struct_to_dict, to_toml_value, file_entry, toml_string, write_build_info
     using ..Benchmarking: save_times_as_csv
     using ..TableUtils: save_as_arrow
-    using ..LogUtils: stage
     using ..ODEparameters: get_ODE_parameters, get_initial_values
     using ..PharmacokineticModels: jf_dxdt!, jf_ind_inflow!, jac!, jac_prototype, dose_concentration
-    using ..PharmacokineticModels.Interventions: f_intervention
+    using ..PharmacokineticModels.Interventions: f_intervention, intervention_info
 
     # Which trees are inflow / outflow, and the numbers marking the ODE groups of the species
     # (both defined in definitions.jl)
@@ -51,6 +57,7 @@ module Simulation
     const groups = ODE_groups()
 
    include("results/output.jl")
+   include("results/run_info.jl")
    include("setup/problems.jl")
    include("solver/coupling.jl")
    include("solver/time_loop.jl")

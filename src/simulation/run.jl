@@ -60,11 +60,10 @@ function run_simulations(
             insert!(solutions, graph_subsystem, Matrix{Float64}(undef, n, 0))
         end
     else
-        stage("preallocating solutions ($(sum(n_states)) states * $n_time_points time points)") do
-            check_disk_space(tree_info, sum(n_states), n_time_points, sim_options)
-            for (graph_subsystem, n) in pairs(n_states)
-                insert!(solutions, graph_subsystem, mmap_solution(tree_info, graph_subsystem, n, n_time_points))
-            end
+        @info "Preallocating solutions ($(sum(n_states)) states × $n_time_points time points)"
+        check_disk_space(tree_info, sum(n_states), n_time_points, sim_options)
+        for (graph_subsystem, n) in pairs(n_states)
+            insert!(solutions, graph_subsystem, mmap_solution(tree_info, graph_subsystem, n, n_time_points))
         end
     end
 
@@ -111,6 +110,12 @@ function run_simulations(
             end
             reset_timer!(to)
         else
+            # settings, inputs (graph build) and code version of this run, collected before the
+            # solve (warnings about the graph come first); written only if the results are saved
+            info = sim_options.save_simulations ?
+                collect_run_info(tree_info, "coupled", [trees; "T"], sim_options, sol_options,
+                                 additional_sol_options, flow_scaling_factor) : nothing
+            started = time()
             # stored time points (adaptive saving, see integrate!)
             times = solve_tree!(
                 solutions,
@@ -123,8 +128,12 @@ function run_simulations(
                 synch_idxs,
                 additional_sol_options,
             )
-            @info "Stored $(length(times)) of $(n_time_points) time points"
+            duration = time() - started
+            @info "Simulation finished in $(round(duration; digits = 2)) s: " *
+                  "stored $(length(times)) of $(n_time_points) time points"
             if sim_options.save_simulations
+                info["simulation"]["duration_s"] = duration
+                info["simulation"]["n_stored_time_points"] = length(times)
                 # 4. species ids — same keys as solutions; terminal ids in linear (column-major)
                 #    order, the order of the terminal state vector
                 species_ids = similar(solutions, Vector{String})
@@ -134,9 +143,14 @@ function run_simulations(
                 species_ids["T"] = vec(p_terminal.species_ids)
                 # only the stored columns, the rest of the preallocated matrix is unused
                 stored_solutions = map(solution -> view(solution, :, 1:length(times)), solutions)
-                stage("saving results") do
-                    save_solutions(stored_solutions, species_ids, times, tree_info, sim_options.dt, flow_scaling_factor)
-                end
+                @info "Saving results"
+                paths = save_solutions(stored_solutions, species_ids, times, tree_info, sim_options.dt,
+                                       flow_scaling_factor; metadata = Dict("run_info" => toml_string(info)))
+                # written last: only runs whose results were saved have a run info
+                info["outputs"] = Dict{String,Any}(
+                    s => subsystem_output_info(paths[s], n_states[s]) for s in keys(paths))
+                write_build_info(run_info_path(tree_info, "coupled", flow_scaling_factor, sim_options.dt), info;
+                                 what = "simulation run")
             end
         end
     finally

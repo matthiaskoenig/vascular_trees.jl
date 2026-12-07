@@ -4,14 +4,14 @@
 Helpers that record how a result was produced (for reproducibility and reports): code version
 (git), Julia and package versions, file checksums and the settings structs, written as TOML.
 
-- [`run_info`](@ref): `run` (timestamp in UTC), `git` and `environment` sections of a build / run log;
+- [`environment_info`](@ref): `run` (timestamp in UTC), `git` and `environment` sections of a build / run log;
 - [`struct_to_dict`](@ref), [`to_toml_value`](@ref): settings structs → TOML-compatible values;
 - [`file_entry`](@ref): path (relative to the repository), size and SHA-256 of a file;
 - [`toml_string`](@ref), [`write_build_info`](@ref): TOML text / file of such a `Dict`.
 """
 module Provenance
 
-    export run_info,
+    export environment_info,
         struct_to_dict,
         to_toml_value,
         file_entry,
@@ -108,12 +108,12 @@ module Provenance
     end
 
     """
-    run_info() -> Dict{String,Any}
+    environment_info() -> Dict{String,Any}
 
     Sections `run` (time, host, Julia and `VascularTrees` versions, threads, script), `git`
     (see [`git_info`](@ref)) and `environment` (SHA-256 of `Project.toml` and `Manifest.toml`).
     """
-    function run_info()
+    function environment_info()
         project = joinpath(PROJECT_ROOT, "Project.toml")
         return Dict{String,Any}(
             "run" => Dict{String,Any}(
@@ -141,17 +141,18 @@ module Provenance
     toml_string(dict::AbstractDict) = sprint(io -> TOML.print(io, dict; sorted = true))
 
     """
-    write_build_info(path, dict) -> path
+    write_build_info(path, dict; what = "build") -> path
 
-    Write `dict` as TOML to `path` (folder created if needed).
+    Write `dict` as TOML to `path` (folder created if needed). `what` names the logged process in
+    the header comment and the log message (e.g. `"build"`, `"simulation run"`).
     """
-    function write_build_info(path::AbstractString, dict::AbstractDict)
+    function write_build_info(path::AbstractString, dict::AbstractDict; what::AbstractString = "build")
         mkpath(dirname(path))
         open(path, "w") do io
-            println(io, "# Written by VascularTrees: settings, inputs and code version of this build")
+            println(io, "# Written by VascularTrees: settings, inputs and code version of this $(what)")
             TOML.print(io, dict; sorted = true)
         end
-        @info "Build info written to $(path)"
+        @info "Info of the $(what) written to $(path)"
         return path
     end
 end

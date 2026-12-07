@@ -45,6 +45,9 @@ Outputs:
    one file per vascular tree and one for the terminal part - if you do not do benchmarking
    and sim_options.save_simulations = true
    (independent runs: `i<tree>[_<f>Q]_simulations_<dt>_dt.arrow`, one file per tree in `independent_trees`)
+   with `<run_id>[_<f>Q]_run_info_<dt>_dt.toml` next to them (`run_id` = `coupled` or `i<tree>`):
+   settings, intervention, graph build and code version of the run (also stored as Arrow
+   metadata `run_info` in the simulation files)
 2. jrunning_times.csv - if sim_options.benchmark and bench_options.save_running_times = true
 3. `reports/simulation_report[_<f>Q]_<dt>_dt.html` in the graph directory - if `write_report = true`
    and the simulations were saved: the intervention and the terminal edges of every tree in the
@@ -97,7 +100,7 @@ function main(;
     # version: number of this benchmark series in jrunning_times.csv (last used: 7)
     bench_options = BenchmarkOptions(save_running_times = true, n_iterations = 5, version = 8),
 
-    # colored log prefixes; debug = true also shows the per-subsystem stages of VascularTrees
+    # colored log prefixes; debug = true also shows the per-subsystem debug messages of VascularTrees
     debug = false,
 
     # HTML report of the saved simulations (intervention, terminal edges in the mesh),
