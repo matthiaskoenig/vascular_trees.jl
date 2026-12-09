@@ -41,6 +41,8 @@ module Definitions
                 Dict(:inflow_trees => ["A", "P"], :outflow_trees => ["V", "B"]), #["P", "A", "V", "B"]
             "Cube_quad" =>
                 Dict(:inflow_trees => ["A", "P"], :outflow_trees => ["V", "B"]), #["P", "A", "V", "B"]
+            "Liver" =>
+                Dict(:inflow_trees => ["A", "P"], :outflow_trees => ["V", "B"]), #["P", "A", "V", "B"]
         )
     end
 
@@ -65,6 +67,7 @@ module Definitions
             "Rectangle_trio" => "mm",
             "Rectangle_quad" => "mm",
             "Cube_quad" => "mm",
+            "Liver" => "mm",
         )
     end
 
