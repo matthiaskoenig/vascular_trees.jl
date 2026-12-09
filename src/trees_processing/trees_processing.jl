@@ -40,6 +40,8 @@ module TreesProcessing
         GeoTables,
         LinearSolve
 
+    using Dates: now
+
     # qualified (JuMP.Model, ...): JuMP exports many common names
     import JuMP, HiGHS
 

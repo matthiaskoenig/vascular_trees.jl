@@ -21,12 +21,17 @@ TODO: Flow affiliations are wrong.
 =#
 
 """
-    process_terminal_nodes(tree_info, mesh_volume; metadata = nothing) -> path
+    process_terminal_nodes(tree_info, mesh_volume; metadata = nothing) -> path or nothing
 
 Load every individual vessel tree listed in `tree_info.vascular_trees`, collect the
 terminal node information with [`build_tnodes_table`](@ref), and save it to
 `<tree_info.GRAPH_DIR>/graphs/T.arrow` (with the Arrow `metadata`, e.g. the build info).
 Returns the path of `T.arrow`.
+
+Terminal k is paired by position across the trees, so every tree must have the same number of
+terminals (preterminal edges). If not, `T.arrow` is not created (an old one is removed), a
+warning is shown, the counts are written to `<GRAPH_DIR>/T_not_created.log` and `nothing` is
+returned. After a successful build an old `T_not_created.log` is removed.
 
 `tree_info` must provide `GRAPH_DIR`, `vascular_trees` and `tree_components`
 (with the keys `:inflow_trees` and `:outflow_trees`).
@@ -40,11 +45,55 @@ function process_terminal_nodes(tree_info, mesh_volume; metadata = nothing)
     # load the tables of all trees (graphs) that belong to this tree configuration
     collect_graphs_information!(graphs, tree_info)
 
-    tnodes_info_df = build_tnodes_table(graphs, tree_info, mesh_volume)
     T_PATH = joinpath(tree_info.GRAPH_DIR, "graphs/T.arrow")
+    LOG_PATH = joinpath(tree_info.GRAPH_DIR, "T_not_created.log")
+
+    # number of terminals (preterminal edges) of every tree, in the order of tree_info.vascular_trees
+    n_terminals = [tree => count(==(groups.preterminal), graphs[tree].ODE_groups)
+                   for tree in tree_info.vascular_trees]
+    if !allequal(last.(n_terminals))
+        log_terminal_mismatch(tree_info, n_terminals, T_PATH, LOG_PATH)
+        return nothing
+    end
+
+    tnodes_info_df = build_tnodes_table(graphs, tree_info, mesh_volume)
     save_as_arrow(tnodes_info_df, T_PATH; metadata = metadata)
     # CSV.write(joinpath(tree_info.GRAPH_DIR, "graphs/T.csv"),tnodes_info_df)
+    rm(LOG_PATH; force = true) # left from an earlier build that failed here
     return T_PATH
+end
+
+"""
+    log_terminal_mismatch(tree_info, n_terminals, T_PATH, LOG_PATH)
+
+Different numbers of terminals between the trees (`n_terminals`: tree => count): remove an old
+`T.arrow` (it would not belong to the new tree tables), show a warning and write the counts
+to `LOG_PATH`.
+"""
+function log_terminal_mismatch(tree_info, n_terminals, T_PATH, LOG_PATH)
+    counts = join(("$tree = $n" for (tree, n) in n_terminals), ", ")
+    removed_old = isfile(T_PATH)
+    rm(T_PATH; force = true)
+
+    @warn "T.arrow can not be created for $(tree_info.graph_id): the number of terminal nodes " *
+          "differs between the trees ($counts). Terminals are paired by position, so all trees " *
+          "need the same number. See $LOG_PATH"
+
+    open(LOG_PATH, "w") do io
+        println(io, "T.arrow not created - $(now())")
+        println(io, "graph: $(tree_info.graph_id)")
+        println(io, "directory: $(tree_info.GRAPH_DIR)")
+        println(io)
+        println(io, "The number of terminal nodes (preterminal edges) differs between the trees:")
+        for (tree, n) in n_terminals
+            println(io, "  $tree: $n")
+        end
+        println(io)
+        println(io, "Terminal k is paired by position across the trees (build_tnodes_table),")
+        println(io, "so every tree must have the same number of terminals.")
+        removed_old && println(io, "An old T.arrow (from an earlier build) was removed.")
+    end
+    return LOG_PATH
 end
 
 """

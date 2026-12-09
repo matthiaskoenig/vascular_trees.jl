@@ -61,8 +61,9 @@ function process_julia_graph(tree_info, pressure_distrib)
     # load (.arrow) every graph that this tree includes, collect info that we
     # need for the correct ODEs for the terminal part that connects all the parts of this tree
     # together and save it in one file (as .arrow)
+    # nothing: the trees have different numbers of terminals, T.arrow not created (see T_not_created.log)
     T_PATH = process_terminal_nodes(tree_info, mesh_info.volume_L; metadata = arrow_metadata)
-    outputs["T"] = Dict{String,Any}("file" => file_entry(T_PATH))
+    isnothing(T_PATH) || (outputs["T"] = Dict{String,Any}("file" => file_entry(T_PATH)))
 
     # written last: only a complete build has a build_info.toml
     build_info["outputs"] = outputs
