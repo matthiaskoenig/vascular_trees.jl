@@ -39,6 +39,8 @@ module Definitions
             "Rectangle_trio" => Dict(:inflow_trees => ["A", "P"], :outflow_trees => ["V"]),
             "Rectangle_quad" =>
                 Dict(:inflow_trees => ["A", "P"], :outflow_trees => ["V", "B"]), #["P", "A", "V", "B"]
+            "Cube_quad" =>
+                Dict(:inflow_trees => ["A", "P"], :outflow_trees => ["V", "B"]), #["P", "A", "V", "B"]
         )
     end
 
@@ -62,6 +64,7 @@ module Definitions
         length_units::Dict{String,String} = Dict(
             "Rectangle_trio" => "mm",
             "Rectangle_quad" => "mm",
+            "Cube_quad" => "mm",
         )
     end
 

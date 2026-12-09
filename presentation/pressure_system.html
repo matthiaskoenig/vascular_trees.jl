@@ -10,7 +10,7 @@
   <meta name="generator" content="quarto-1.11.9">
 
   <meta name="author" content="Mariia Myshkina, Matthias König">
-  <meta name="dcterms.date" content="2026-11-30">
+  <meta name="dcterms.date" content="2026-12-07">
   <title>Pressure system</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -202,7 +202,7 @@
 
 <section id="title-slide" class="quarto-title-block center">
   <h1 class="title">Pressure system</h1>
-  <p class="subtitle">Steady pressures and flows on the coupled liver vascular trees (<code>trees/pressure.jl</code>)</p>
+  <p class="subtitle">Steady pressures and flows of every liver vascular tree (<code>src/trees_processing/pressure/</code>)</p>
 
 <div class="quarto-title-authors">
 <div class="quarto-title-author">
@@ -212,7 +212,7 @@ Mariia Myshkina, Matthias König
 </div>
 </div>
 
-  <p class="date">2026-11-30</p>
+  <p class="date">2026-12-07</p>
 </section>
 <section id="question" class="slide level2">
 <h2>The question</h2>
@@ -220,9 +220,10 @@ Mariia Myshkina, Matthias König
 <div class="box have">
 <p>What do we have?</p>
 <ul>
-<li>4 trees: inflow <strong>A</strong>, <strong>P</strong>, outflow <strong>V</strong>, <strong>B</strong> (<code>&lt;tree&gt;.arrow</code>)</li>
-<li>per edge <span class="math inline">\(k=(i,j)\)</span>: diameter <span class="math inline">\(d_k\)</span>, length <span class="math inline">\(l_k\)</span>, ODE group, predecessors / successors</li>
-<li>known pressures at the tree roots: A 80, P 10, V 3, B 4 mmHg</li>
+<li>4 generated trees: inflow <strong>A</strong>, <strong>P</strong>, outflow <strong>V</strong>, <strong>B</strong></li>
+<li>per edge <span class="math inline">\(k=(i,j)\)</span>: radius <span class="math inline">\(r_k\)</span>, length <span class="math inline">\(l_k\)</span>, ODE group, predecessors / successors</li>
+<li>the <strong>mesh</strong> of the domain (volume, centre, reach)</li>
+<li>per tree (<code>LiverParameters</code>): root pressure, median terminal pressure, root flow</li>
 </ul>
 </div>
 <div class="arrow">
@@ -232,9 +233,10 @@ Mariia Myshkina, Matthias König
 <p>How?</p>
 <ul>
 <li>every edge is a <strong>Poiseuille tube</strong>: flow <span class="math inline">\(\propto\)</span> pressure difference</li>
-<li><strong>mass conservation</strong> at every node → one linear equation per edge</li>
-<li>boundary rows: inflows <span class="math inline">\(Q\)</span>, pressure drops, absolute pressure, leaf pressure per tree</li>
-<li>one <strong>sparse linear system</strong> <span class="math inline">\(A\,x = b\)</span></li>
+<li><strong>mass conservation</strong> at every node → one row per inner edge</li>
+<li>one <strong>square sparse system per tree</strong>: root flow, root pressure, one pressure per terminal</li>
+<li>terminal pressures from a <strong>distribution over the mesh</strong></li>
+<li>radii fitted so that the root flow = <code>LiverFlows</code></li>
 </ul>
 </div>
 <div class="arrow">
@@ -245,9 +247,432 @@ Mariia Myshkina, Matthias König
 <ul>
 <li><strong>pressure</strong> in every node, <strong>flow</strong> in every edge</li>
 <li>flows from the geometry instead of assumed flow values</li>
-<li>input for the pharmacokinetic simulation</li>
+<li>terminal flows → <code>T.arrow</code> → pharmacokinetic simulation</li>
 </ul>
 </div>
+</div>
+</section>
+<section id="how" class="slide level2">
+<h2>How to get pressure and flow?</h2>
+<svg viewbox="0 0 1000 500" width="100%" role="img" aria-label="Pipeline: fixed inputs, solve the linear system for the pressures along the tree, flows from Poiseuille's law">
+  <defs>
+    <marker id="mHa" markerwidth="10" markerheight="10" refx="9" refy="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4a5568"></path></marker>
+    <marker id="mHw" markerwidth="9" markerheight="9" refx="8" refy="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#c53030"></path></marker>
+    <marker id="mHg" markerwidth="9" markerheight="9" refx="8" refy="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#4a5568"></path></marker>
+  </defs>
+
+  <!-- ===== chain ===== -->
+  <rect x="60" y="35" width="200" height="90" rx="12" fill="#f7fafc" stroke="#718096" stroke-width="2"></rect>
+  <text x="160" y="72" text-anchor="middle" font-size="26" font-weight="bold" fill="#4a5568">Inputs</text>
+  <text x="160" y="97" text-anchor="middle" font-size="15">p_root, p_ℓ, c</text>
+  <text x="160" y="117" text-anchor="middle" font-size="14" font-weight="bold" fill="#4a5568">fixed</text>
+
+  <line x1="268" y1="80" x2="392" y2="80" stroke="#4a5568" stroke-width="3" marker-end="url(#mHa)"></line>
+  <text x="330" y="68" text-anchor="middle" font-size="15">solve</text>
+  <text x="330" y="102" text-anchor="middle" font-size="15">A x = b</text>
+
+  <rect x="400" y="35" width="200" height="90" rx="12" fill="#ebf8ff" stroke="#2b6cb0" stroke-width="2"></rect>
+  <text x="500" y="72" text-anchor="middle" font-size="28" font-weight="bold" fill="#2b6cb0">p</text>
+  <text x="500" y="97" text-anchor="middle" font-size="15">pressures along the tree</text>
+  <text x="500" y="117" text-anchor="middle" font-size="14" fill="#4a5568">every node + root flow Q</text>
+
+  <line x1="608" y1="80" x2="732" y2="80" stroke="#4a5568" stroke-width="3" marker-end="url(#mHa)"></line>
+  <text x="670" y="68" text-anchor="middle" font-size="15">Poiseuille</text>
+  <text x="670" y="102" text-anchor="middle" font-size="15">q = c (p_i − p_j)</text>
+
+  <rect x="740" y="35" width="200" height="90" rx="12" fill="#fff5f5" stroke="#c53030" stroke-width="2"></rect>
+  <text x="840" y="72" text-anchor="middle" font-size="28" font-weight="bold" fill="#c53030">q</text>
+  <text x="840" y="97" text-anchor="middle" font-size="15">flows</text>
+  <text x="840" y="117" text-anchor="middle" font-size="14" fill="#4a5568">every edge</text>
+
+  <!-- ===== card: inputs ===== -->
+  <rect x="20" y="165" width="300" height="330" rx="10" fill="#f7fafc" stroke="#718096" stroke-width="1.5"></rect>
+  <rect x="20" y="165" width="300" height="6" fill="#718096"></rect>
+  <text x="35" y="202" font-size="17" font-weight="bold">Inputs (fixed)</text>
+  <g font-size="14">
+    <text x="35" y="232">• <tspan font-weight="bold">root pressure</tspan> p<tspan dy="4" font-size="10">root</tspan><tspan dy="-4">:</tspan></text>
+    <g class="fragment" data-fragment-index="1">
+      <text x="47" y="251">from the literature</text>
+      <text x="47" y="270">(LiverPressures: A 80, P 10, V 3,</text>
+      <text x="47" y="289">B 4 mmHg)</text>
+    </g>
+    <text x="35" y="316">• <tspan font-weight="bold">terminal pressures</tspan> p<tspan dy="4" font-size="10">ℓ</tspan><tspan dy="-4">:</tspan></text>
+    <g class="fragment" data-fragment-index="2">
+      <text x="47" y="335">only the <tspan font-weight="bold">median</tspan> is known from the</text>
+      <text x="47" y="354">literature (A 25, P 8, V 4, B 7 mmHg)</text>
+      <text x="47" y="373">→ we need a <tspan font-weight="bold">distribution</tspan></text>
+    </g>
+    <text x="35" y="400">• <tspan font-weight="bold">conductances</tspan> c = π d⁴ / (128 μ l):</text>
+    <g class="fragment" data-fragment-index="3">
+      <text x="47" y="419">radius r and length l are given</text>
+      <text x="47" y="438">by the generator</text>
+    </g>
+  </g>
+
+  <!-- ===== card: pressures ===== -->
+  <rect x="350" y="165" width="300" height="330" rx="10" fill="#ebf8ff" stroke="#2b6cb0" stroke-width="1.5"></rect>
+  <rect x="350" y="165" width="300" height="6" fill="#2b6cb0"></rect>
+  <text x="365" y="202" font-size="17" font-weight="bold">Pressures along the tree</text>
+  <!-- mini tree (fixed / unknown) -->
+  <g transform="translate(390,205) scale(0.52)">
+    <circle cx="30" cy="200" r="14" fill="#fff" stroke="#a0aec0" stroke-dasharray="3,3"></circle><text x="30" y="205" text-anchor="middle" font-size="13">0</text>
+    <line x1="46" y1="200" x2="100" y2="200" stroke="#c53030" stroke-width="3" stroke-dasharray="6,4" marker-end="url(#mHw)"></line>
+    <text x="72" y="185" text-anchor="middle" font-size="22" fill="#c53030" font-weight="bold">Q ?</text>
+    <circle cx="120" cy="200" r="18" fill="#2b6cb0" stroke="#1a4971" stroke-width="2"></circle>
+    <text x="120" y="248" text-anchor="middle" font-size="20" fill="#2b6cb0" font-weight="bold">p_root</text>
+    <circle cx="230" cy="120" r="16" fill="#fff" stroke="#c53030" stroke-width="2"></circle><text x="230" y="127" text-anchor="middle" font-size="18" fill="#c53030">?</text>
+    <circle cx="230" cy="280" r="16" fill="#fff" stroke="#c53030" stroke-width="2"></circle><text x="230" y="287" text-anchor="middle" font-size="18" fill="#c53030">?</text>
+    <line x1="136" y1="190" x2="212" y2="130" stroke="#4a5568" stroke-width="2" marker-end="url(#mHg)"></line>
+    <line x1="136" y1="210" x2="212" y2="270" stroke="#4a5568" stroke-width="2" marker-end="url(#mHg)"></line>
+    <g fill="#c05621" stroke="#7b341e" stroke-width="1.5">
+      <circle cx="350" cy="60" r="13"></circle><circle cx="350" cy="160" r="13"></circle>
+      <circle cx="350" cy="240" r="13"></circle><circle cx="350" cy="340" r="13"></circle>
+    </g>
+    <line x1="246" y1="114" x2="335" y2="66" stroke="#4a5568" stroke-width="2" marker-end="url(#mHg)"></line>
+    <line x1="246" y1="126" x2="335" y2="155" stroke="#4a5568" stroke-width="2" marker-end="url(#mHg)"></line>
+    <line x1="246" y1="274" x2="335" y2="245" stroke="#4a5568" stroke-width="2" marker-end="url(#mHg)"></line>
+    <line x1="246" y1="286" x2="335" y2="334" stroke="#4a5568" stroke-width="2" marker-end="url(#mHg)"></line>
+    <text x="400" y="208" text-anchor="middle" font-size="22" fill="#c05621" font-weight="bold">p_ℓ</text>
+  </g>
+  <!-- legend -->
+  <g font-size="12">
+    <circle cx="372" cy="400" r="6" fill="#2b6cb0"></circle><text x="382" y="404">fixed</text>
+    <circle cx="430" cy="400" r="6" fill="#c05621"></circle><text x="440" y="404">fixed (distribution)</text>
+    <circle cx="566" cy="400" r="6" fill="#fff" stroke="#c53030" stroke-width="2"></circle><text x="576" y="404">unknown</text>
+  </g>
+  <g font-size="14">
+    <text x="365" y="430">• mass conservation at inner nodes:</text>
+    <text x="377" y="449">flow in = flow out</text>
+    <text x="365" y="470">• Q = flow leaving the root node</text>
+    <text x="365" y="489">• outflow trees: the same, mirrored</text>
+  </g>
+
+  <!-- ===== card: flows ===== -->
+  <rect x="680" y="165" width="300" height="330" rx="10" fill="#fff5f5" stroke="#c53030" stroke-width="1.5"></rect>
+  <rect x="680" y="165" width="300" height="6" fill="#c53030"></rect>
+  <text x="695" y="202" font-size="17" font-weight="bold">Flows</text>
+  <g font-size="14">
+    <text x="695" y="232">• flow in every edge (Poiseuille):</text>
+  </g>
+  <rect x="695" y="248" width="270" height="50" rx="8" fill="#fff" stroke="#c53030" stroke-width="2"></rect>
+  <text x="830" y="280" text-anchor="middle" font-size="17" font-weight="bold">q<tspan dy="4" font-size="11">k</tspan><tspan dy="-4"> = c</tspan><tspan dy="4" font-size="11">k</tspan><tspan dy="-4"> (p</tspan><tspan dy="4" font-size="11">i</tspan><tspan dy="-4"> − p</tspan><tspan dy="4" font-size="11">j</tspan><tspan dy="-4">)</tspan></text>
+  <g font-size="14">
+    <text x="695" y="328">• root flow Q of the tree</text>
+    <text x="695" y="355">• terminal flows → T.arrow</text>
+    <text x="707" y="374">→ pharmacokinetic simulation</text>
+  </g>
+</svg>
+</section>
+<section id="problem" class="slide level2">
+<h2>Generator calculates r using flow</h2>
+<svg viewbox="0 0 1000 500" width="100%" role="img" aria-label="Generator chain: flow Q is set, radius r follows from Murray's law, pressure drop follows from Poiseuille's law; three problems shown one by one">
+  <defs>
+    <marker id="mPr" markerwidth="10" markerheight="10" refx="9" refy="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4a5568"></path></marker>
+    <marker id="mPs" markerwidth="10" markerheight="10" refx="9" refy="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c53030"></path></marker>
+  </defs>
+
+  <!-- ===== chain (always visible) ===== -->
+  <rect x="60" y="35" width="200" height="90" rx="12" fill="#fff5f5" stroke="#c53030" stroke-width="2"></rect>
+  <text x="160" y="70" text-anchor="middle" font-size="28" font-weight="bold" fill="#c53030">Q</text>
+  <text x="160" y="95" text-anchor="middle" font-size="15">flow at the root</text>
+  <text x="160" y="115" text-anchor="middle" font-size="14" font-weight="bold" fill="#c53030">SET</text>
+
+  <line x1="268" y1="80" x2="392" y2="80" stroke="#4a5568" stroke-width="3" marker-end="url(#mPr)"></line>
+  <text x="330" y="68" text-anchor="middle" font-size="15">Murray</text>
+  <text x="330" y="102" text-anchor="middle" font-size="15">r³ ∝ Q</text>
+
+  <rect x="400" y="35" width="200" height="90" rx="12" fill="#fffaf0" stroke="#c05621" stroke-width="2"></rect>
+  <text x="500" y="70" text-anchor="middle" font-size="28" font-weight="bold" fill="#c05621">r</text>
+  <text x="500" y="95" text-anchor="middle" font-size="15">radii</text>
+  <text x="500" y="115" text-anchor="middle" font-size="14" fill="#4a5568">computed, not set by us</text>
+
+  <line x1="608" y1="80" x2="732" y2="80" stroke="#4a5568" stroke-width="3" marker-end="url(#mPr)"></line>
+  <text x="670" y="68" text-anchor="middle" font-size="15">Poiseuille</text>
+  <text x="670" y="102" text-anchor="middle" font-size="15">Δp = Q / c(r, l)</text>
+
+  <rect x="740" y="35" width="200" height="90" rx="12" fill="#f7fafc" stroke="#a0aec0" stroke-width="2" stroke-dasharray="5,4"></rect>
+  <text x="840" y="70" text-anchor="middle" font-size="28" font-weight="bold" fill="#718096">Δp</text>
+  <text x="840" y="95" text-anchor="middle" font-size="15" fill="#718096">pressure drops</text>
+  <text x="840" y="115" text-anchor="middle" font-size="14" fill="#718096">computed</text>
+
+  <!-- ===== 1: flow ===== -->
+  <g class="fragment" data-fragment-index="1">
+    <ellipse cx="160" cy="80" rx="130" ry="62" fill="none" stroke="#c53030" stroke-width="4" stroke-dasharray="10,6"></ellipse>
+    <circle cx="40" cy="25" r="18" fill="#c53030"></circle><text x="40" y="32" text-anchor="middle" font-size="18" fill="#fff" font-weight="bold">1</text>
+
+    <rect x="20" y="165" width="300" height="330" rx="10" fill="#fff5f5" stroke="#c53030" stroke-width="1.5"></rect>
+    <rect x="20" y="165" width="300" height="6" fill="#c53030"></rect>
+    <circle cx="42" cy="196" r="13" fill="#c53030"></circle><text x="42" y="202" text-anchor="middle" font-size="15" fill="#fff" font-weight="bold">1</text>
+    <text x="62" y="202" font-size="17" font-weight="bold">Flow: not tied to the mesh</text>
+    <g font-size="14">
+      <text x="35" y="232">• the generator uses the flow of</text>
+      <text x="47" y="251">the <tspan font-weight="bold">whole liver</tspan> (LiverFlows,</text>
+      <text x="47" y="270">V<tspan dy="4" font-size="10">liver</tspan><tspan dy="-4"> = 1.5 L)</tspan></text>
+      <text x="35" y="297">• its flows assume the <tspan font-weight="bold">same flow</tspan></text>
+      <text x="47" y="316"><tspan font-weight="bold">in every terminal</tspan>: q<tspan dy="4" font-size="10">T</tspan><tspan dy="-4"> = Q / n</tspan><tspan dy="4" font-size="10">T</tspan></text>
+      <text x="35" y="343">• the mesh holds only a part</text>
+      <text x="47" y="362">→ scale by its volume:</text>
+    </g>
+    <rect x="30" y="380" width="280" height="62" rx="8" fill="#fff" stroke="#c53030" stroke-width="2"></rect>
+    <text x="170" y="405" text-anchor="middle" font-size="17" font-weight="bold">Q<tspan dy="4" font-size="11">target</tspan><tspan dy="-4"> = Q</tspan><tspan dy="4" font-size="11">liver</tspan><tspan dy="-4"> · s</tspan></text>
+    <text x="170" y="430" text-anchor="middle" font-size="14">s = V<tspan dy="4" font-size="10">mesh</tspan><tspan dy="-4"> / V</tspan><tspan dy="4" font-size="10">liver</tspan></text>
+  </g>
+
+  <!-- ===== 2: radius ===== -->
+  <g class="fragment" data-fragment-index="2">
+    <ellipse cx="500" cy="80" rx="125" ry="60" fill="none" stroke="#c05621" stroke-width="3" stroke-dasharray="6,6"></ellipse>
+    <circle cx="383" cy="25" r="18" fill="#c05621"></circle><text x="383" y="32" text-anchor="middle" font-size="18" fill="#fff" font-weight="bold">2</text>
+
+    <rect x="350" y="165" width="300" height="330" rx="10" fill="#fffaf0" stroke="#c05621" stroke-width="1.5"></rect>
+    <rect x="350" y="165" width="300" height="6" fill="#c05621"></rect>
+    <circle cx="372" cy="196" r="13" fill="#c05621"></circle><text x="372" y="202" text-anchor="middle" font-size="15" fill="#fff" font-weight="bold">2</text>
+    <text x="392" y="202" font-size="17" font-weight="bold">Radius: follows the flow</text>
+    <g font-size="14">
+      <text x="365" y="232">• not set by us: Murray, r³ ∝ Q</text>
+      <text x="365" y="259">• generator radii ≠ liver radii</text>
+      <text x="377" y="278">→ root radius r<tspan dy="4" font-size="10">0</tspan><tspan dy="-4"> → set liver radius</tspan></text>
+      <text x="377" y="297">(LiverRadii: A 1.7, P 5, V 3, B 2 mm)</text>
+      <text x="377" y="316">ρ = r<tspan dy="4" font-size="10">liver</tspan><tspan dy="-4"> / r</tspan><tspan dy="4" font-size="10">0</tspan></text>
+      <text x="365" y="343">• Q was scaled by s</text>
+      <text x="377" y="362">→ r must be scaled too:</text>
+    </g>
+    <rect x="365" y="380" width="275" height="62" rx="8" fill="#fff" stroke="#c05621" stroke-width="2"></rect>
+    <text x="502" y="405" text-anchor="middle" font-size="17" font-weight="bold">r → r · ρ · s<tspan dy="-7" font-size="11">1/3</tspan></text>
+    <text x="502" y="432" text-anchor="middle" font-size="13">(c ∝ r⁴, vessel volume ∝ r²)</text>
+
+    <!-- arrow: Q scaled → r scaled -->
+    <line x1="312" y1="411" x2="361" y2="411" stroke="#c53030" stroke-width="4" marker-end="url(#mPs)"></line>
+  </g>
+
+  <!-- ===== 3: pressure drop ===== -->
+  <g class="fragment" data-fragment-index="3">
+    <line x1="750" y1="120" x2="930" y2="40" stroke="#c53030" stroke-width="3"></line>
+    <circle cx="955" cy="25" r="18" fill="#718096"></circle><text x="955" y="32" text-anchor="middle" font-size="18" fill="#fff" font-weight="bold">3</text>
+    <text x="840" y="148" text-anchor="middle" font-size="15" font-weight="bold" fill="#c53030">not used</text>
+
+    <rect x="680" y="165" width="300" height="330" rx="10" fill="#f7fafc" stroke="#a0aec0" stroke-width="1.5"></rect>
+    <rect x="680" y="165" width="300" height="6" fill="#a0aec0"></rect>
+    <circle cx="702" cy="196" r="13" fill="#718096"></circle><text x="702" y="202" text-anchor="middle" font-size="15" fill="#fff" font-weight="bold">3</text>
+    <text x="722" y="202" font-size="17" font-weight="bold">Pressure drop: not used</text>
+    <g font-size="14">
+      <text x="695" y="232">• the generator's Δp is not used</text>
+      <text x="695" y="259">• we solve our own pressure</text>
+      <text x="707" y="278">system, with fixed</text>
+      <text x="707" y="297">– root pressure (LiverPressures)</text>
+      <text x="707" y="316">– terminal pressures</text>
+      <text x="719" y="335">(distribution over the mesh)</text>
+    </g>
+  </g>
+</svg>
+</section>
+<section id="both-pipelines" class="slide level2">
+<h2>Generator and pressure system</h2>
+<svg viewbox="0 0 1000 500" width="100%" role="img" aria-label="Two pipelines: generator Q to r to pressure drop, and our system inputs to pressures to flows; r of the generator is an input of our system; Q and r appear in both">
+  <defs>
+    <marker id="mBa" markerwidth="10" markerheight="10" refx="9" refy="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4a5568"></path></marker>
+    <marker id="mBr" markerwidth="10" markerheight="10" refx="9" refy="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c05621"></path></marker>
+  </defs>
+
+  <!-- ===== generator ===== -->
+  <text x="20" y="28" font-size="18" font-weight="bold" fill="#4a5568">Generator</text>
+  <rect x="60" y="45" width="200" height="90" rx="12" fill="#fff5f5" stroke="#c53030" stroke-width="2"></rect>
+  <text x="160" y="82" text-anchor="middle" font-size="28" font-weight="bold" fill="#c53030">Q</text>
+  <text x="160" y="107" text-anchor="middle" font-size="15">flow at the root</text>
+  <text x="160" y="127" text-anchor="middle" font-size="14" font-weight="bold" fill="#c53030">SET</text>
+
+  <line x1="268" y1="90" x2="392" y2="90" stroke="#4a5568" stroke-width="3" marker-end="url(#mBa)"></line>
+  <text x="330" y="78" text-anchor="middle" font-size="15">Murray</text>
+  <text x="330" y="112" text-anchor="middle" font-size="15">r³ ∝ Q</text>
+
+  <rect x="400" y="45" width="200" height="90" rx="12" fill="#fffaf0" stroke="#c05621" stroke-width="2"></rect>
+  <text x="500" y="82" text-anchor="middle" font-size="28" font-weight="bold" fill="#c05621">r</text>
+  <text x="500" y="107" text-anchor="middle" font-size="15">radii</text>
+  <text x="500" y="127" text-anchor="middle" font-size="14" fill="#4a5568">computed</text>
+
+  <line x1="608" y1="90" x2="732" y2="90" stroke="#4a5568" stroke-width="3" marker-end="url(#mBa)"></line>
+  <text x="670" y="78" text-anchor="middle" font-size="15">Poiseuille</text>
+  <text x="670" y="112" text-anchor="middle" font-size="15">Δp = Q / c(r, l)</text>
+
+  <rect x="740" y="45" width="200" height="90" rx="12" fill="#f7fafc" stroke="#a0aec0" stroke-width="2" stroke-dasharray="5,4"></rect>
+  <text x="840" y="82" text-anchor="middle" font-size="28" font-weight="bold" fill="#718096">Δp</text>
+  <text x="840" y="107" text-anchor="middle" font-size="15" fill="#718096">pressure drops</text>
+  <text x="840" y="127" text-anchor="middle" font-size="14" fill="#718096">not used</text>
+
+  <!-- ===== our pressure system ===== -->
+  <text x="20" y="283" font-size="18" font-weight="bold" fill="#4a5568">Our pressure system</text>
+  <rect x="60" y="300" width="200" height="90" rx="12" fill="#f7fafc" stroke="#718096" stroke-width="2"></rect>
+  <text x="160" y="337" text-anchor="middle" font-size="26" font-weight="bold" fill="#4a5568">Inputs</text>
+  <text x="160" y="362" text-anchor="middle" font-size="15">p_root, p_ℓ, c(r, l)</text>
+  <text x="160" y="382" text-anchor="middle" font-size="14" font-weight="bold" fill="#4a5568">fixed</text>
+
+  <line x1="268" y1="345" x2="392" y2="345" stroke="#4a5568" stroke-width="3" marker-end="url(#mBa)"></line>
+  <text x="330" y="333" text-anchor="middle" font-size="15">solve</text>
+  <text x="330" y="367" text-anchor="middle" font-size="15">A x = b</text>
+
+  <rect x="400" y="300" width="200" height="90" rx="12" fill="#ebf8ff" stroke="#2b6cb0" stroke-width="2"></rect>
+  <text x="500" y="337" text-anchor="middle" font-size="28" font-weight="bold" fill="#2b6cb0">p</text>
+  <text x="500" y="362" text-anchor="middle" font-size="15">pressures along the tree</text>
+  <text x="500" y="382" text-anchor="middle" font-size="14" fill="#4a5568">every node</text>
+
+  <line x1="608" y1="345" x2="732" y2="345" stroke="#4a5568" stroke-width="3" marker-end="url(#mBa)"></line>
+  <text x="670" y="333" text-anchor="middle" font-size="15">Poiseuille</text>
+  <text x="670" y="367" text-anchor="middle" font-size="15">q = c (p_i − p_j)</text>
+
+  <rect x="740" y="300" width="200" height="90" rx="12" fill="#fff5f5" stroke="#c53030" stroke-width="2"></rect>
+  <text x="840" y="337" text-anchor="middle" font-size="28" font-weight="bold" fill="#c53030">q, Q</text>
+  <text x="840" y="362" text-anchor="middle" font-size="15">flows, root flow Q</text>
+  <text x="840" y="382" text-anchor="middle" font-size="14" fill="#4a5568">result</text>
+
+  <!-- ===== 1: r of the generator is an input of our system ===== -->
+  <g class="fragment" data-fragment-index="1">
+    <path d="M 500 140 C 500 220, 160 215, 160 292" fill="none" stroke="#c05621" stroke-width="3" stroke-dasharray="10,6" marker-end="url(#mBr)"></path>
+    <text x="345" y="200" text-anchor="middle" font-size="15" fill="#c05621" font-weight="bold">r, l → c</text>
+  </g>
+
+  <!-- ===== 2: Q in both ===== -->
+  <g class="fragment" data-fragment-index="2">
+    <rect x="50" y="35" width="220" height="110" rx="16" fill="none" stroke="#d69e2e" stroke-width="6"></rect>
+    <rect x="730" y="290" width="220" height="110" rx="16" fill="none" stroke="#d69e2e" stroke-width="6"></rect>
+    <text x="20" y="440" font-size="16"><tspan font-weight="bold" fill="#b7791f">Q twice:</tspan> set in the generator (whole liver) — a result of our system → they differ</text>
+  </g>
+
+  <!-- ===== 3: r in both ===== -->
+  <g class="fragment" data-fragment-index="3">
+    <rect x="390" y="35" width="220" height="110" rx="16" fill="none" stroke="#805ad5" stroke-width="6"></rect>
+    <rect x="50" y="290" width="220" height="110" rx="16" fill="none" stroke="#805ad5" stroke-width="6"></rect>
+    <text x="20" y="472" font-size="16"><tspan font-weight="bold" fill="#6b46c1">r twice:</tspan> computed by the generator from its Q — an input of our system, which gives a new Q</text>
+  </g>
+
+  <!-- ===== 4: circular dependency ===== -->
+  <g class="fragment" data-fragment-index="4">
+    <rect x="620" y="170" width="360" height="95" rx="12" fill="#fff" stroke="#c53030" stroke-width="3"></rect>
+    <text x="800" y="205" text-anchor="middle" font-size="19" font-weight="bold"><tspan fill="#805ad5">r</tspan> is calculated using <tspan fill="#d69e2e">Q</tspan>,</text>
+    <text x="800" y="235" text-anchor="middle" font-size="19" font-weight="bold"><tspan fill="#d69e2e">Q</tspan> is calculated using <tspan fill="#805ad5">r</tspan></text>
+    <text x="800" y="257" text-anchor="middle" font-size="15" fill="#c53030">↻ circular dependency</text>
+  </g>
+</svg>
+</section>
+<section id="problem-circular" class="slide level2">
+<h2>Second round: circular dependency</h2>
+<div class="columns">
+<div class="column" style="width:55%;">
+<svg viewbox="0 0 560 420" width="100%" role="img" aria-label="Circular dependency: radii give conductances, the pressure system gives pressures and flows, the new flow requires new radii">
+  <defs>
+    <marker id="mCy" markerwidth="10" markerheight="10" refx="9" refy="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2b6cb0"></path></marker>
+    <marker id="mCr" markerwidth="10" markerheight="10" refx="9" refy="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c53030"></path></marker>
+  </defs>
+  <!-- r (top) -->
+  <rect x="190" y="20" width="180" height="70" rx="12" fill="#fffaf0" stroke="#c05621" stroke-width="2"></rect>
+  <text x="280" y="50" text-anchor="middle" font-size="22" font-weight="bold" fill="#c05621">r</text>
+  <text x="280" y="75" text-anchor="middle" font-size="14">scaled radii (① ②)</text>
+  <!-- c (right) -->
+  <rect x="380" y="170" width="170" height="70" rx="12" fill="#ebf8ff" stroke="#2b6cb0" stroke-width="2"></rect>
+  <text x="465" y="200" text-anchor="middle" font-size="20" font-weight="bold" fill="#2b6cb0">c ∝ r⁴ / l</text>
+  <text x="465" y="225" text-anchor="middle" font-size="14">conductances</text>
+  <!-- solve (bottom) -->
+  <rect x="170" y="320" width="220" height="80" rx="12" fill="#ebf8ff" stroke="#2b6cb0" stroke-width="2"></rect>
+  <text x="280" y="350" text-anchor="middle" font-size="18" font-weight="bold" fill="#2b6cb0">solve A(c) x = b</text>
+  <text x="280" y="375" text-anchor="middle" font-size="14">pressures p</text>
+  <text x="280" y="393" text-anchor="middle" font-size="12" fill="#4a5568">p_root, terminals fixed</text>
+  <!-- flows (left) -->
+  <rect x="10" y="170" width="170" height="70" rx="12" fill="#ebf8ff" stroke="#2b6cb0" stroke-width="2"></rect>
+  <text x="95" y="200" text-anchor="middle" font-size="18" font-weight="bold" fill="#2b6cb0">q = c·Δp</text>
+  <text x="95" y="225" text-anchor="middle" font-size="14">new flows, Q</text>
+  <!-- arrows -->
+  <path d="M 370 70 Q 450 90 462 160" fill="none" stroke="#2b6cb0" stroke-width="3" marker-end="url(#mCy)"></path>
+  <path d="M 462 245 Q 450 320 398 352" fill="none" stroke="#2b6cb0" stroke-width="3" marker-end="url(#mCy)"></path>
+  <path d="M 165 355 Q 100 330 95 250" fill="none" stroke="#2b6cb0" stroke-width="3" marker-end="url(#mCy)"></path>
+  <path d="M 95 165 Q 100 80 180 60" fill="none" stroke="#c53030" stroke-width="3" stroke-dasharray="8,5" marker-end="url(#mCr)"></path>
+  <text x="40" y="105" font-size="14" fill="#c53030" font-weight="bold">Q ≠ Q_target</text>
+  <text x="40" y="123" font-size="14" fill="#c53030">→ r must change</text>
+  <text x="280" y="225" text-anchor="middle" font-size="40" fill="#c53030">?</text>
+</svg>
+</div><div class="column" style="width:45%;">
+<div class="text-06">
+<p><strong>Solution: solve twice</strong> (<code>fit_tree_radii!</code>)</p>
+<ol type="1">
+<li>solve with the scaled <span class="math inline">\(r\)</span> → <span class="math inline">\(Q\)</span></li>
+<li>scale all radii by <span class="math inline">\(\lambda = (Q_\text{target}/Q)^{1/4}\)</span></li>
+<li>solve again with the <strong>same</strong> terminal pressures → <span class="math inline">\(Q = Q_\text{target}\)</span></li>
+</ol>
+<p>Why two solves are enough: with fixed pressures, <span class="math inline">\(c\to\lambda^4 c\)</span> leaves <span class="math inline">\(p\)</span> unchanged and scales every <span class="math inline">\(q\)</span> by <span class="math inline">\(\lambda^4\)</span> — no further iteration needed (details: radius fit slide).</p>
+</div>
+</div></div>
+</section>
+<section id="pipeline" class="slide level2">
+<h2>Where it happens: the build pipeline</h2>
+<div class="text-06">
+<p><code>process_julia_graph(tree_info, pressure_distrib)</code> (<code>scripts/build_arrow_graphs.jl</code>), per graph:</p>
+<table class="caption-top">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">step</th>
+<th style="text-align: left;">function</th>
+<th style="text-align: left;">file</th>
+<th style="text-align: left;">result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">1. mesh summary</td>
+<td style="text-align: left;"><code>collect_mesh_info</code></td>
+<td style="text-align: left;"><code>mesh/mesh.jl</code></td>
+<td style="text-align: left;">volume <span class="math inline">\(V_\text{mesh}\)</span>, reach <span class="math inline">\(R\)</span></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">2. pressure field over the mesh</td>
+<td style="text-align: left;"><code>create_pressure_field</code></td>
+<td style="text-align: left;"><code>pressure/distribution.jl</code></td>
+<td style="text-align: left;"><code>pressure.vtu</code>, <code>pressure_volume.vti</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><em>per tree</em> 3. read + table</td>
+<td style="text-align: left;"><code>read_graph</code>, <code>build_arrow_df</code></td>
+<td style="text-align: left;"><code>io/</code>, <code>graph/</code></td>
+<td style="text-align: left;">edges, groups, neighbours</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">4. volume scaling</td>
+<td style="text-align: left;"><code>compute_volume_scaling</code>, <code>apply_volume_scaling!</code></td>
+<td style="text-align: left;"><code>graph/volume_scaling.jl</code></td>
+<td style="text-align: left;"><code>*_scaled_*</code> columns</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">5. <strong>solve + radius fit</strong></td>
+<td style="text-align: left;"><code>fit_tree_radii!</code> → <code>solve_tree_pressures!</code></td>
+<td style="text-align: left;"><code>pressure/solve.jl</code></td>
+<td style="text-align: left;">pressures, flows, λ</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">6. save</td>
+<td style="text-align: left;"><code>save_as_arrow</code></td>
+<td style="text-align: left;"><code>pipeline.jl</code></td>
+<td style="text-align: left;"><code>graphs/&lt;tree&gt;.arrow</code> (+ <code>tree_build</code> metadata)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">7. terminal table</td>
+<td style="text-align: left;"><code>process_terminal_nodes</code></td>
+<td style="text-align: left;"><code>terminal_nodes.jl</code></td>
+<td style="text-align: left;"><code>graphs/T.arrow</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">8. provenance</td>
+<td style="text-align: left;"><code>write_build_info</code></td>
+<td style="text-align: left;"><code>build_info.jl</code></td>
+<td style="text-align: left;"><code>graphs/build_info.toml</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>each tree is solved <strong>on its own</strong>: no coupling rows between the trees</li>
+<li>reports are written afterwards from the saved files: <code>Visualization.write_pressure_reports</code></li>
+</ul>
 </div>
 </section>
 <section id="poiseuille" class="slide level2">
@@ -262,6 +687,11 @@ q_k = c_k\,(p_i - p_j),
 c_k = \frac{\pi\, d_k^4}{128\,\mu\, l_k}
 \]</span></p>
 <table class="caption-top">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
 <thead>
 <tr class="header">
 <th style="text-align: left;">symbol</th>
@@ -273,32 +703,33 @@ c_k = \frac{\pi\, d_k^4}{128\,\mu\, l_k}
 <tr class="odd">
 <td style="text-align: left;"><span class="math inline">\(p_i\)</span></td>
 <td style="text-align: left;">pressure at node <span class="math inline">\(i\)</span></td>
-<td style="text-align: left;">Pa</td>
+<td style="text-align: left;">mmHg</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><span class="math inline">\(c_k\)</span></td>
 <td style="text-align: left;">hydraulic conductance</td>
-<td style="text-align: left;">L/(Pa·s)</td>
+<td style="text-align: left;">L/(mmHg·min)</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"><span class="math inline">\(\mu = 3.71\cdot10^{-3}\)</span></td>
-<td style="text-align: left;">blood viscosity</td>
+<td style="text-align: left;">blood viscosity <code>BLOOD_VISCOSITY_PA_S</code></td>
 <td style="text-align: left;">Pa·s</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;"><span class="math inline">\(d_k,\ l_k\)</span></td>
+<td style="text-align: left;"><span class="math inline">\(d_k = 2r_k,\ l_k\)</span></td>
 <td style="text-align: left;">diameter, length</td>
 <td style="text-align: left;">mm</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"><span class="math inline">\(q_k\)</span></td>
 <td style="text-align: left;">volume flow</td>
-<td style="text-align: left;">L/s</td>
+<td style="text-align: left;">L/min</td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li>pressures in <strong>Pa</strong>: tree pressures in mmHg are multiplied by <code>MMHG_TO_PA</code> <span class="math inline">\(=133.322\)</span></li>
+<li><code>compute_hydraulic_conductance</code> gives mm³/(Pa·s), × <code>PA_PER_MMHG · S_PER_MIN / MM3_PER_L</code> → L/(mmHg·min)</li>
+<li>mmHg and L/min keep the matrix entries in a sensible range</li>
 <li><span class="math inline">\(c \propto d^4\)</span>: halving the diameter → <strong>16×</strong> less flow</li>
 </ul>
 </div>
@@ -319,7 +750,7 @@ c_k = \frac{\pi\, d_k^4}{128\,\mu\, l_k}
 </svg>
 </div></div>
 <div class="small center muted">
-<p><code>compute_hydraulic_conductance(d, l)</code> — the electric analogue: <span class="math inline">\(c\)</span> = conductance, <span class="math inline">\(p\)</span> = voltage, <span class="math inline">\(q\)</span> = current.</p>
+<p><code>pressure/hydraulics.jl</code> — the electric analogue: <span class="math inline">\(c\)</span> = conductance, <span class="math inline">\(p\)</span> = voltage, <span class="math inline">\(q\)</span> = current.</p>
 </div>
 </section>
 <section id="groups" class="slide level2">
@@ -340,7 +771,7 @@ c_k = \frac{\pi\, d_k^4}{128\,\mu\, l_k}
 <tr class="odd">
 <td style="text-align: left;">0</td>
 <td style="text-align: left;">marginal <span class="math inline">\((0,i)\)</span> / <span class="math inline">\((i,0)\)</span></td>
-<td style="text-align: left;">boundary row (<span class="math inline">\(Q\)</span> / outflow)</td>
+<td style="text-align: left;">root flow row (<span class="math inline">\(Q_t\)</span>)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">1</td>
@@ -350,7 +781,7 @@ c_k = \frac{\pi\, d_k^4}{128\,\mu\, l_k}
 <tr class="odd">
 <td style="text-align: left;">2</td>
 <td style="text-align: left;">preterminal, ends in a leaf</td>
-<td style="text-align: left;">leaf pressure → terminal row</td>
+<td style="text-align: left;">leaf = terminal → terminal row</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">3</td>
@@ -364,6 +795,7 @@ c_k = \frac{\pi\, d_k^4}{128\,\mu\, l_k}
 <li><strong>inflow</strong> (A, P): root edge <span class="math inline">\((0, i)\)</span>, flow <strong>splits</strong> towards the leaves</li>
 <li><strong>outflow</strong> (V, B): stored <strong>reversed</strong>, root edge <span class="math inline">\((i, 0)\)</span>, flow <strong>merges</strong> towards the outlet</li>
 <li>node <span class="math inline">\(0\)</span> is outside the tree → <strong>no column</strong></li>
+<li>root and leaf of an edge: <code>get_root_node</code>, <code>get_terminal_node</code> (<code>common/utils/graph_utils.jl</code>)</li>
 </ul>
 </div>
 </div><div class="column" style="width:50%;">
@@ -415,98 +847,55 @@ c_k = \frac{\pi\, d_k^4}{128\,\mu\, l_k}
 </div></div>
 </section>
 <section id="unknowns" class="slide level2">
-<h2>Unknowns and the layout of the matrix</h2>
+<h2>Unknowns and rows of one tree</h2>
 <div class="text-06">
-<p><strong>Unknowns</strong> <span class="math inline">\(x\)</span>: one pressure per node of every tree, then one inflow per inflow tree</p>
+<p><strong>One system per tree</strong> <span class="math inline">\(t\)</span> (<code>assemble_pressure_system</code>). Unknowns: one pressure per node, then the root flow</p>
 <p><span class="math display">\[
-x = \big(\underbrace{p^{A}_1,\dots,p^{A}_{n_A}}_{\text{tree A}},\;
-\underbrace{p^{P}_1,\dots}_{\text{tree P}},\;
-\underbrace{p^{V}_1,\dots}_{\text{tree V}},\;
-\underbrace{p^{B}_1,\dots}_{\text{tree B}},\;
-Q_A,\; Q_P\big)
+x = \big(p_1,\dots,p_{n_t},\; Q_t\big)
+\qquad\text{column of node } n = n,\quad \text{column of } Q_t = n_t + 1
 \]</span></p>
 <ul>
-<li><strong>columns</strong>: tree <span class="math inline">\(t\)</span> uses columns <span class="math inline">\(\text{col\_offset}_t + 1, \dots, \text{col\_offset}_t + n_t\)</span>, then the <span class="math inline">\(Q\)</span> columns after all pressures</li>
-<li><strong>rows</strong>: tree <span class="math inline">\(t\)</span> uses one row per edge, <span class="math inline">\(\text{row\_offset}_t + k\)</span> for edge <span class="math inline">\(k\)</span>; boundary rows follow after all tree blocks</li>
-<li>offsets grow tree by tree in the order of <code>tree_info.vascular_trees</code></li>
+<li><strong>rows</strong>: row of edge <span class="math inline">\(k\)</span> = <span class="math inline">\(k\)</span> (only group 1 and the marginal edge are filled), then one row per terminal, then the root condition</li>
+<li>empty rows (groups 2, 3) and empty columns (unused node ids) are <strong>removed</strong> (compact numbering)</li>
 </ul>
 </div>
 <table class="mat caption-top">
 <tbody>
 <tr class="odd">
 <th data-quarto-table-cell-role="th"></th>
-<th data-quarto-table-cell-role="th">p<sup>A</sup></th>
-<th data-quarto-table-cell-role="th">p<sup>P</sup></th>
-<th data-quarto-table-cell-role="th">p<sup>V</sup></th>
-<th data-quarto-table-cell-role="th">p<sup>B</sup></th>
-<th data-quarto-table-cell-role="th">Q<sub>A</sub>, Q<sub>P</sub></th>
+<th data-quarto-table-cell-role="th">p (nodes of t)</th>
+<th data-quarto-table-cell-role="th">Q<sub>t</sub></th>
 <th data-quarto-table-cell-role="th">b</th>
 </tr>
 <tr class="even">
-<th style="text-align: right;" data-quarto-table-cell-role="th">edges of A</th>
-<td class="A">C<sub>A</sub></td>
-<td class="e">0</td>
-<td class="e">0</td>
-<td class="e">0</td>
-<td class="A">+1 (root row)</td>
-<td class="e">0</td>
-</tr>
-<tr class="odd">
-<th style="text-align: right;" data-quarto-table-cell-role="th">edges of P</th>
-<td class="e">0</td>
-<td class="P">C<sub>P</sub></td>
-<td class="e">0</td>
-<td class="e">0</td>
-<td class="P">+1 (root row)</td>
-<td class="e">0</td>
-</tr>
-<tr class="even">
-<th style="text-align: right;" data-quarto-table-cell-role="th">edges of V</th>
-<td class="e">0</td>
-<td class="e">0</td>
-<td class="V">C<sub>V</sub></td>
-<td class="e">0</td>
+<th style="text-align: right;" data-quarto-table-cell-role="th">inner edges (group 1)</th>
+<td class="A">c<sub>k</sub>, ±c<sub>s</sub></td>
 <td class="e">0</td>
 <td class="e">0</td>
 </tr>
 <tr class="odd">
-<th style="text-align: right;" data-quarto-table-cell-role="th">edges of B</th>
-<td class="e">0</td>
-<td class="e">0</td>
-<td class="e">0</td>
-<td class="B">C<sub>B</sub></td>
-<td class="e">0</td>
+<th style="text-align: right;" data-quarto-table-cell-role="th">marginal edge (group 0): root flow</th>
+<td class="A">±c<sub>s</sub></td>
+<td class="g">+1</td>
 <td class="e">0</td>
 </tr>
 <tr class="even">
-<th style="text-align: right;" data-quarto-table-cell-role="th">outflow balance</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">terminals: one row each</th>
+<td class="T">+1 at p<sub>ℓ</sub></td>
 <td class="e">0</td>
-<td class="e">0</td>
-<td class="V">± c</td>
-<td class="B">± c</td>
-<td class="g">−1, −1</td>
-<td class="e">0</td>
+<td class="T">p<sub>ℓ</sub> (distribution)</td>
 </tr>
 <tr class="odd">
-<th style="text-align: right;" data-quarto-table-cell-role="th">pressure drops</th>
-<td class="A">+1</td>
-<td class="P">+1</td>
-<td class="V">−1</td>
-<td class="B">−1</td>
-<td class="e">0</td>
-<td class="T">ΔP</td>
-</tr>
-<tr class="even">
-<th style="text-align: right;" data-quarto-table-cell-role="th">leaf pressure per tree</th>
-<td class="A">±1</td>
-<td class="P">±1</td>
-<td class="V">±1</td>
-<td class="B">±1</td>
-<td class="e">0</td>
-<td class="e">0</td>
+<th style="text-align: right;" data-quarto-table-cell-role="th">root condition</th>
+<td class="V">+1 at p<sub>root</sub> (:pressure)</td>
+<td class="V">+1 (:flow)</td>
+<td class="V">p<sub>root</sub> or Q<sub>root</sub></td>
 </tr>
 </tbody>
 </table>
+<div class="small center muted">
+<p>the same layout for inflow and outflow trees — only the neighbours (successors / predecessors) and one sign differ</p>
+</div>
 </section>
 <section id="inner-inflow" class="slide level2">
 <h2>Inner edges of an inflow tree: flow splits</h2>
@@ -533,14 +922,14 @@ Q_A,\; Q_P\big)
 <p><span class="math display">\[
 c_k\,(p_i - p_j) \;=\; \sum_{s=(j,h)\in N^{+}(k)} c_s\,(p_j - p_h)
 \]</span></p>
-<p>row <span class="math inline">\(\text{row\_offset}+k\)</span>, everything on the left:</p>
+<p>row <span class="math inline">\(k\)</span>, everything on the left:</p>
 <p><span class="math display">\[
 c_k\,p_i \;-\;\Big(c_k + \sum_s c_s\Big)\,p_j \;+\; \sum_s c_s\,p_h \;=\; 0
 \]</span></p>
 </div>
 </div></div>
 <div class="small center muted">
-<p>the row of edge <span class="math inline">\(k\)</span> is the conservation law at its <strong>end node</strong> <span class="math inline">\(j\)</span> — <code>add_equations!</code>, <code>is_inflow = true</code></p>
+<p>the row of edge <span class="math inline">\(k\)</span> is the conservation law at its <strong>end node</strong> <span class="math inline">\(j\)</span> — <code>add_conservation_equations!</code>, <code>is_inflow = true</code></p>
 </div>
 </section>
 <section id="inner-outflow" class="slide level2">
@@ -568,14 +957,14 @@ c_k\,p_i \;-\;\Big(c_k + \sum_s c_s\Big)\,p_j \;+\; \sum_s c_s\,p_h \;=\; 0
 <p><span class="math display">\[
 c_k\,(p_i - p_j) \;=\; \sum_{s=(g,i)\in N^{-}(k)} c_s\,(p_g - p_i)
 \]</span></p>
-<p>row <span class="math inline">\(\text{row\_offset}+k\)</span>:</p>
+<p>row <span class="math inline">\(k\)</span>:</p>
 <p><span class="math display">\[
 \Big(c_k + \sum_s c_s\Big)\,p_i \;-\; c_k\,p_j \;-\; \sum_s c_s\,p_g \;=\; 0
 \]</span></p>
 </div>
 </div></div>
 <div class="small center muted">
-<p>the row of edge <span class="math inline">\(k\)</span> is the conservation law at its <strong>start node</strong> <span class="math inline">\(i\)</span> — <code>add_equations!</code>, <code>is_inflow = false</code></p>
+<p>the row of edge <span class="math inline">\(k\)</span> is the conservation law at its <strong>start node</strong> <span class="math inline">\(i\)</span> — <code>add_conservation_equations!</code>, <code>is_inflow = false</code></p>
 </div>
 </section>
 <section id="unified" class="slide level2">
@@ -629,14 +1018,15 @@ c_k\,(p_i - p_j) \;=\; \sum_{s=(g,i)\in N^{-}(k)} c_s\,(p_g - p_i)
 c_k\,p_i - c_k\,p_j \;+\; \sum_{s} \sigma\,c_s\,\big(p_{\text{far}(s)} - p_{\text{shared}}\big) \;=\; 0
 \]</span></p>
 <ul>
-<li>only <strong>group 1</strong> edges get this row; rows of groups 0, 2, 3 stay empty here</li>
+<li>own edge term: <code>add_conservation_equations!</code> (only <strong>group 1</strong>); neighbour terms: <code>add_neighbor_terms!</code></li>
+<li><code>add_neighbor_terms!</code> is reused for the root flow row (next slide)</li>
 <li>the shared node collects several entries (<span class="math inline">\(-c_k\)</span>, <span class="math inline">\(-c_{s_1}\)</span>, <span class="math inline">\(-c_{s_2}\)</span>, …) → summed when the matrix is built</li>
 <li>a neighbour that does not touch the shared node → <code>@warn</code> (consistency check of the table)</li>
 </ul>
 </div>
 </section>
-<section id="inflow-bc" class="slide level2">
-<h2>Inflow boundary: the unknown inflow <span class="math inline">\(Q_t\)</span></h2>
+<section id="root-flow" class="slide level2">
+<h2>Root flow <span class="math inline">\(Q_t\)</span>: inflow and outflow trees</h2>
 <div class="columns">
 <div class="column" style="width:45%;">
 <svg viewbox="0 0 380 220" width="100%" role="img" aria-label="Inflow Q enters through root edge 0 to i and splits into successors">
@@ -651,134 +1041,238 @@ c_k\,p_i - c_k\,p_j \;+\; \sum_{s} \sigma\,c_s\,\big(p_{\text{far}(s)} - p_{\tex
   <text x="108" y="98" text-anchor="middle" font-size="18" fill="#c53030">Q<tspan font-size="12" dy="4">t</tspan></text>
   <text x="108" y="140" text-anchor="middle" font-size="12" fill="#718096">group 0</text>
 </svg>
+<div class="small center muted">
+<p>outflow trees: mirrored — predecessors merge into <span class="math inline">\(i\)</span>, <span class="math inline">\(Q_t\)</span> leaves through <span class="math inline">\((i, 0)\)</span></p>
+</div>
 </div><div class="column" style="width:55%;">
 <div class="text-06">
-<p>Root edge <span class="math inline">\(k_0=(0,i)\)</span> of inflow tree <span class="math inline">\(t\)</span> — node <span class="math inline">\(0\)</span> has no pressure. The flow through it is a <strong>new unknown</strong> <span class="math inline">\(Q_t\)</span>:</p>
-<p><span class="math display">\[
-Q_t \;=\; \sum_{s=(i,h)\in N^{+}(k_0)} c_s\,(p_i - p_h)
-\]</span></p>
-<p><span class="math display">\[
-1\cdot Q_t \;+\; \sum_s c_s\,p_h \;-\; \sum_s c_s\,p_i \;=\; 0
-\]</span></p>
+<p>Marginal edge <span class="math inline">\(k_0\)</span> — node <span class="math inline">\(0\)</span> has no pressure, the flow through it is the unknown <span class="math inline">\(Q_t\)</span>:</p>
 <ul>
-<li>written in the (otherwise empty) row <span class="math inline">\(\text{row\_offset}_t + k_0\)</span></li>
-<li>column of <span class="math inline">\(Q_t\)</span>: after all pressure columns</li>
-<li>the conductance of the root edge itself is <strong>not used</strong></li>
+<li><p><strong>inflow</strong> <span class="math inline">\(k_0=(0,i)\)</span>, successors <span class="math inline">\((i,h)\)</span>: <span class="math display">\[
+Q_t = \sum_s c_s\,(p_i - p_h)
+\;\Leftrightarrow\;
+1\cdot Q_t + \sum_s c_s\,p_h - \sum_s c_s\,p_i = 0
+\]</span></p></li>
+<li><p><strong>outflow</strong> <span class="math inline">\(k_0=(i,0)\)</span>, predecessors <span class="math inline">\((g,i)\)</span>: <span class="math display">\[
+Q_t = \sum_s c_s\,(p_g - p_i)
+\;\Leftrightarrow\;
+1\cdot Q_t - \sum_s c_s\,p_g + \sum_s c_s\,p_i = 0
+\]</span></p></li>
+<li><p><span class="math inline">\(Q_t &gt; 0\)</span> in both: flow <strong>into</strong> an inflow tree, <strong>out of</strong> an outflow tree</p></li>
+<li><p>written in the (otherwise empty) row <span class="math inline">\(k_0\)</span>; the conductance of <span class="math inline">\(k_0\)</span> is <strong>not used</strong></p></li>
 </ul>
 </div>
 </div></div>
 <div class="small center muted">
-<p><code>add_inflow_boundary!</code> — one per inflow tree, exactly one marginal edge per tree</p>
+<p><code>add_root_flow_equation!</code> — the old coupled rows (outflow balance, pressure drops between the trees) are gone</p>
 </div>
 </section>
-<section id="outflow-bc" class="slide level2">
-<h2>Outflow balance: all outflow = all inflow</h2>
-<div class="columns">
-<div class="column" style="width:45%;">
-<svg viewbox="0 0 380 220" width="100%" role="img" aria-label="Predecessors merge into node i, which leaves through the root edge i to 0">
-  <defs><marker id="arrB" markerwidth="9" markerheight="9" refx="8" refy="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#2b6cb0"></path></marker></defs>
-  <circle cx="40" cy="45" r="18" fill="#cfe0f3" stroke="#2b6cb0" stroke-width="2"></circle><text x="40" y="51" text-anchor="middle" font-size="15">g₁</text>
-  <circle cx="40" cy="175" r="18" fill="#cfe0f3" stroke="#2b6cb0" stroke-width="2"></circle><text x="40" y="181" text-anchor="middle" font-size="15">g₂</text>
-  <circle cx="190" cy="110" r="20" fill="#cfe0f3" stroke="#2b6cb0" stroke-width="3"></circle><text x="190" y="116" text-anchor="middle" font-size="18">i</text>
-  <circle cx="335" cy="110" r="18" fill="#fff" stroke="#a0aec0" stroke-dasharray="4,3"></circle><text x="335" y="116" text-anchor="middle" font-size="16">0</text>
-  <line x1="58" y1="55" x2="168" y2="100" stroke="#2b6cb0" stroke-width="2" marker-end="url(#arrB)"></line>
-  <line x1="58" y1="165" x2="168" y2="120" stroke="#2b6cb0" stroke-width="2" marker-end="url(#arrB)"></line>
-  <line x1="212" y1="110" x2="312" y2="110" stroke="#a0aec0" stroke-width="3" stroke-dasharray="6,4" marker-end="url(#arrB)"></line>
-  <text x="262" y="140" text-anchor="middle" font-size="12" fill="#718096">not in the matrix</text>
-</svg>
-</div><div class="column" style="width:55%;">
+<section id="root-condition" class="slide level2">
+<h2>Root condition: <code>:pressure</code> or <code>:flow</code></h2>
 <div class="text-06">
-<p>Root edge <span class="math inline">\((i_t, 0)\)</span> of outflow tree <span class="math inline">\(t\)</span>: its flow = flow from its <strong>predecessors</strong> into <span class="math inline">\(i_t\)</span>. <strong>One</strong> row for all trees:</p>
-<p><span class="math display">\[
-\sum_{t\,\in\,\text{out}}\;\sum_{s=(g,\,i_t)\in N^{-}(k_0^t)} c_s\,(p_g - p_{i_t})
-\;-\; \sum_{t\,\in\,\text{in}} Q_t \;=\; 0
-\]</span></p>
-<ul>
-<li>every outflow tree writes into the <strong>same row</strong>, the entries are summed</li>
-<li><span class="math inline">\(-Q_t\)</span> is pushed <strong>once</strong> per inflow tree</li>
-<li>the root edge (conductance, node <span class="math inline">\(0\)</span>) never enters the matrix</li>
-<li>row: first row after all tree blocks</li>
-</ul>
-</div>
-</div></div>
-<div class="small center muted">
-<p><code>add_outflow_boundary!</code> — called after the loop over the trees, with the stored column offset of each tree</p>
-</div>
-</section>
-<section id="pressure-drops" class="slide level2">
-<h2>Pressure drops between the trees</h2>
-<div class="columns">
-<div class="column" style="width:50%;">
-<div class="text-06">
-<p>Root nodes: <span class="math inline">\(r_t\)</span> = real node of the marginal edge (<code>marginal_node</code>)</p>
-<p>Only a <strong>spanning set</strong> of (inflow, outflow) pairs: first inflow with every outflow, first outflow with every other inflow → <span class="math inline">\(n_\text{in}+n_\text{out}-1\)</span> rows:</p>
-<p><span class="math display">\[
-p_{r_a} - p_{r_b} \;=\; P_a - P_b
-\qquad a\in\text{in},\ b\in\text{out}
-\]</span></p>
-<p><span class="math inline">\(P_t\)</span> from <code>TreePressures</code> (mmHg) → right side <span class="math inline">\(b\)</span></p>
-</div>
-</div><div class="column" style="width:50%;">
-<div class="text-06">
-<p><code>Rectangle_quad</code> (in: A, P · out: V, B)</p>
+<p>One more row at the root, chosen by <code>PressureDistribution(root_condition = …)</code>, the same for inflow and outflow trees:</p>
 <table class="caption-top">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
 <thead>
 <tr class="header">
+<th style="text-align: left;"><code>root_condition</code></th>
 <th style="text-align: left;">row</th>
-<th style="text-align: left;">equation</th>
-<th style="text-align: right;"><span class="math inline">\(b\)</span> [mmHg]</th>
+<th style="text-align: left;">right side</th>
+<th style="text-align: left;">result of the system</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td style="text-align: left;">A–V</td>
-<td style="text-align: left;"><span class="math inline">\(p_{r_A} - p_{r_V}\)</span></td>
-<td style="text-align: right;">77</td>
+<td style="text-align: left;"><code>:pressure</code> (default)</td>
+<td style="text-align: left;"><span class="math inline">\(1\cdot p_\text{root} = p_\text{root}\)</span></td>
+<td style="text-align: left;"><code>LiverPressures().root_mmHg</code> (not scaled)</td>
+<td style="text-align: left;"><span class="math inline">\(Q_t\)</span></td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">A–B</td>
-<td style="text-align: left;"><span class="math inline">\(p_{r_A} - p_{r_B}\)</span></td>
-<td style="text-align: right;">76</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">P–V</td>
-<td style="text-align: left;"><span class="math inline">\(p_{r_P} - p_{r_V}\)</span></td>
-<td style="text-align: right;">7</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;"><del>P–B</del></td>
-<td style="text-align: left;">dropped: P–B = A–B + P–V − A–V</td>
-<td style="text-align: right;">6</td>
+<td style="text-align: left;"><code>:flow</code></td>
+<td style="text-align: left;"><span class="math inline">\(1\cdot Q_t = Q_\text{root}\)</span></td>
+<td style="text-align: left;"><code>LiverFlows().root_L_per_min</code> · <span class="math inline">\(s\)</span></td>
+<td style="text-align: left;"><span class="math inline">\(p_\text{root}\)</span></td>
 </tr>
 </tbody>
 </table>
-<p><code>Rectangle_trio</code>: A–V, P–V (nothing dropped)</p>
-</div>
-</div></div>
-<div class="small center muted">
-<p><code>add_pressure_drop_boundary!</code> — with the absolute pressure row, the only rows with a non-zero right side</p>
-</div>
-</section>
-<section id="absolute" class="slide level2">
-<h2>Absolute pressure: fix <span class="math inline">\(p_1\)</span> of tree A</h2>
-<div class="text-06">
-<p>All rows so far contain only <strong>differences</strong> → <span class="math inline">\(p \to p + C\)</span> is a null vector. One more row fixes the level:</p>
-<p><span class="math display">\[
-p^{A}_1 \;=\; P_A \;=\; 80\ \text{mmHg}
-\]</span></p>
+<table class="caption-top">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">tree</th>
+<th style="text-align: right;"><span class="math inline">\(p_\text{root}\)</span> [mmHg]</th>
+<th style="text-align: right;">median terminal <span class="math inline">\(p\)</span> [mmHg]</th>
+<th style="text-align: right;"><span class="math inline">\(Q_\text{root}\)</span> whole liver [L/min]</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">A</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">0.35</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">P</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1.0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">V</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1.35</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">B</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">0.00013</td>
+</tr>
+</tbody>
+</table>
 <ul>
-<li>node 1 of tree A: column <span class="math inline">\(\text{col\_offset}_A + 1\)</span>, one entry <span class="math inline">\(+1\)</span>, right side <span class="math inline">\(P_A\)</span></li>
-<li>written after the leaf-pressure rows</li>
-<li>with it every pressure is fixed by the pressure drops, so the other three root pressures follow</li>
+<li>outflow trees: terminals <strong>higher</strong> than the root (3 → 4, 4 → 7 mmHg), blood flows towards the outlet</li>
+<li>with <code>:pressure</code>, <span class="math inline">\(Q_t\)</span> is a result — used by the <strong>radius fit</strong> to hit <span class="math inline">\(Q_\text{root}\)</span> (later slide)</li>
+<li><code>root</code> = <code>get_root_node(edges, groups, is_inflow)</code>: real node of the marginal edge</li>
 </ul>
 </div>
 </section>
-<section id="assembly" class="slide level2">
-<h2>Assembly: entries → sparse matrix</h2>
+<section id="distribution" class="slide level2">
+<h2>Terminal pressures from a distribution over the mesh</h2>
 <div class="columns">
-<div class="column" style="width:52%;">
+<div class="column" style="width:55%;">
 <div class="text-06">
-<p>Every equation is written as <strong>entries</strong> (COO format), never cell by cell:</p>
+<p><strong>Shape</strong> <span class="math inline">\(f(x)\in(0,1]\)</span>, 1 at the mesh centre (<code>create_distribution_shape</code>):</p>
+<ul>
+<li><code>:gaussian</code>: <span class="math inline">\(\exp\!\big(-r^2 / (2\,\ell^2)\big)\)</span></li>
+<li><code>:log_normal</code>: right half of a log-normal, mode shifted to the centre; skewness <code>cv</code></li>
+<li>length scale <span class="math inline">\(\ell\)</span> = <code>length_scale</code>, default <span class="math inline">\(R/2\)</span>; <span class="math inline">\(R\)</span> = reach = largest distance centre → mesh vertex or tree node</li>
+</ul>
+<p><strong>Mapping per tree</strong> (<code>compute_terminal_pressures</code>), <span class="math inline">\(s_n = f(x_n)\)</span> at terminal <span class="math inline">\(n\)</span>:</p>
+<p><span class="math display">\[
+\hat s_n = \frac{s_n - \operatorname{median}(s)}{\max|s - \operatorname{median}(s)|}\in[-1,1],
+\qquad
+p_n = p_\text{term}\,\big(1 + \text{tol}\cdot\hat s_n\big)
+\]</span></p>
+<ul>
+<li>exactly: median <span class="math inline">\(= p_\text{term}\)</span>, all terminals in <span class="math inline">\(p_\text{term}(1\pm\text{tol})\)</span>, e.g.&nbsp;A: 25 ± 5 mmHg</li>
+<li>only the <strong>shape</strong> is used: highest pressure in the middle of the mesh</li>
+</ul>
+</div>
+</div><div class="column" style="width:45%;">
+<div class="text-06">
+<p><strong>Terminal rows</strong> (<code>add_terminal_equations!</code>), one per terminal <span class="math inline">\(\ell\)</span>:</p>
+<p><span class="math display">\[
+1\cdot p_\ell = p_{\text{target},\ell}
+\]</span></p>
+<ul>
+<li>every terminal has <strong>its own</strong> pressure (before: all leaves of a tree equal)</li>
+<li>the right side is set at solve time (<code>solve_pressure_system(system, t_pressures)</code>), so the same matrix is reused</li>
+</ul>
+<p><strong>Files</strong> (<code>create_pressure_field</code>):</p>
+<ul>
+<li><code>pressure.vtu</code>: values on the mesh surface</li>
+<li><code>pressure_volume.vti</code>: 50³ grid + <code>inside</code> flag, for slices / volume rendering in ParaView and the pressure report</li>
+</ul>
+</div>
+</div></div>
+</section>
+<section id="counting" class="slide level2">
+<h2>Counting: the system is square</h2>
+<p><code>Rectangle_quad_100</code>, one tree (all four trees have the same size). <strong>How many rows?</strong> (press →)</p>
+<div class="columns">
+<div class="column" style="width:55%;">
+<div class="text-06">
+<table class="caption-top">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">count</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">nodes <span class="math inline">\(n_t\)</span></td>
+<td style="text-align: right;">202</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">terminals (leaves) <span class="math inline">\(L_t\)</span></td>
+<td style="text-align: right;">101</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">edges: group 0 / 1 / 2 / 3</td>
+<td style="text-align: right;">1 / 100 / 101 / 101</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>unknowns</strong> <span class="math inline">\(n_t + 1\)</span></td>
+<td style="text-align: right;"><strong>203</strong></td>
+</tr>
+</tbody>
+</table>
+<table class="caption-top">
+<thead>
+<tr class="header">
+<th style="text-align: left;">rows</th>
+<th style="text-align: right;"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">inner edges (group 1) <span class="math inline">\(n_t - L_t - 1\)</span></td>
+<td style="text-align: right;"><span class="fragment">100</span></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">root flow <span class="math inline">\(Q_t\)</span></td>
+<td style="text-align: right;"><span class="fragment">1</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">terminals <span class="math inline">\(L_t\)</span></td>
+<td style="text-align: right;"><span class="fragment">101</span></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">root condition</td>
+<td style="text-align: right;"><span class="fragment">1</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>total</strong></td>
+<td style="text-align: right;"><span class="fragment"><strong>203</strong></span></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div><div class="column" style="width:45%;">
+<div class="text-06">
+<div class="fragment">
+<p><span class="math display">\[
+(n_t - L_t - 1) + 1 + L_t + 1 \;=\; n_t + 1
+\]</span></p>
+<p><strong>square for every tree</strong>, independent of its size → <code>A \ b</code> (UMFPACK)</p>
+</div>
+<div class="fragment">
+<p>Before (one coupled system for 4 trees): 903 rows × 906 unknowns, <strong>3 rows missing</strong> — one free leaf pressure per tree, one fixed by the boundary rows. Fixing every terminal closes it.</p>
+</div>
+</div>
+</div></div>
+</section>
+<section id="assembly" class="slide level2">
+<h2>Assembly and solve</h2>
+<div class="columns">
+<div class="column" style="width:50%;">
+<div class="text-06">
+<p>Every equation is written as <strong>entries</strong> (COO), never cell by cell:</p>
 <table class="caption-top">
 <thead>
 <tr class="header">
@@ -788,18 +1282,14 @@ p^{A}_1 \;=\; P_A \;=\; 80\ \text{mmHg}
 </thead>
 <tbody>
 <tr class="odd">
-<td style="text-align: left;"><code>rows</code></td>
-<td style="text-align: left;">equation (matrix row)</td>
+<td style="text-align: left;"><code>rows</code>, <code>cols</code></td>
+<td style="text-align: left;">matrix row / column</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;"><code>cols</code></td>
-<td style="text-align: left;">unknown (matrix column)</td>
-</tr>
-<tr class="odd">
 <td style="text-align: left;"><code>values</code></td>
 <td style="text-align: left;">coefficient</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"><code>labels</code></td>
 <td style="text-align: left;">same entry as text, e.g.&nbsp;<code>-c1,2</code></td>
 </tr>
@@ -808,306 +1298,88 @@ p^{A}_1 \;=\; P_A \;=\; 80\ \text{mmHg}
 <p><span class="math display">\[
 A_{rc} \;=\; \sum_{n:\ \text{rows}[n]=r,\ \text{cols}[n]=c} \text{values}[n]
 \]</span></p>
-<p><code>sparse(…)</code> sums duplicates → the shared node gets <span class="math inline">\(-c_k-\sum c_s\)</span> automatically; no slow cell-by-cell insertion into a <code>SparseMatrixCSC</code>.</p>
+<p><code>sparse(…)</code> sums duplicates → the shared node gets <span class="math inline">\(-c_k-\sum c_s\)</span> automatically.</p>
+<p>Result (NamedTuple): <code>coefficients</code>, <code>right_side</code>, <code>unknowns</code> (<code>"p3_A"</code>, <code>"QA"</code>), <code>t_nodes</code>, <code>terminal_rows</code>, <code>t_cols</code>, <code>edge_cols</code>, <code>root</code></p>
 </div>
-</div><div class="column" style="width:48%;">
+</div><div class="column" style="width:50%;">
 <div class="code-xs">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode numberSource julia number-lines code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="" aria-label="1"></a><span class="cf">for</span> (id, df) <span class="kw">in</span> tree_dfs            <span class="co"># order of vascular_trees</span></span>
-<span id="cb1-2"><a href="" aria-label="2"></a>    <span class="fu">add_equations!</span>(<span class="op">…</span>, row_offset, col_offset)     <span class="co"># group 1</span></span>
-<span id="cb1-3"><a href="" aria-label="3"></a>    <span class="cf">if</span> is_inflow</span>
-<span id="cb1-4"><a href="" aria-label="4"></a>        <span class="fu">add_inflow_boundary!</span>(<span class="op">…</span>, q_col)            <span class="co"># Q_t</span></span>
-<span id="cb1-5"><a href="" aria-label="5"></a>    <span class="cf">end</span></span>
-<span id="cb1-6"><a href="" aria-label="6"></a>    store marginal column, leaf columns</span>
-<span id="cb1-7"><a href="" aria-label="7"></a>    row_offset <span class="op">+=</span> n_edges;  col_offset <span class="op">+=</span> n_nodes</span>
-<span id="cb1-8"><a href="" aria-label="8"></a><span class="cf">end</span></span>
-<span id="cb1-9"><a href="" aria-label="9"></a>outflow balance row       <span class="co"># all outflow trees, -ΣQ</span></span>
-<span id="cb1-10"><a href="" aria-label="10"></a>pressure<span class="op">-</span>drop rows        <span class="co"># spanning (in, out) pairs, b ≠ 0</span></span>
-<span id="cb1-11"><a href="" aria-label="11"></a>leaf pressure rows        <span class="co"># per tree: p_ℓ1 - p_ℓ = 0</span></span>
-<span id="cb1-12"><a href="" aria-label="12"></a>absolute pressure row     <span class="co"># p_1(A) = 80 mmHg</span></span>
-<span id="cb1-13"><a href="" aria-label="13"></a>compact empty rows <span class="op">/</span> columns</span>
-<span id="cb1-14"><a href="" aria-label="14"></a>A <span class="op">=</span> <span class="fu">sparse</span>(rows, cols, values, n_rows, n_cols)</span>
-<span id="cb1-15"><a href="" aria-label="15"></a>html_report <span class="op">&amp;&amp;</span> <span class="fu">write_matrix_html_report</span>(<span class="op">…</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode numberSource julia number-lines code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="" aria-label="1"></a><span class="co"># assemble_pressure_system(df, root_condition, scaling)</span></span>
+<span id="cb1-2"><a href="" aria-label="2"></a><span class="fu">add_conservation_equations!</span>(<span class="op">…</span>)   <span class="co"># group 1, row k</span></span>
+<span id="cb1-3"><a href="" aria-label="3"></a>t_nodes <span class="op">=</span> <span class="fu">get_terminal_node</span>.(preterminal edges)</span>
+<span id="cb1-4"><a href="" aria-label="4"></a><span class="fu">add_terminal_equations!</span>(<span class="op">…</span>)       <span class="co"># 1·p_ℓ = 0 (set later)</span></span>
+<span id="cb1-5"><a href="" aria-label="5"></a><span class="fu">add_root_flow_equation!</span>(<span class="op">…</span>)       <span class="co"># row of k₀, Q_t</span></span>
+<span id="cb1-6"><a href="" aria-label="6"></a>root condition row               <span class="co"># p_root or Q_t</span></span>
+<span id="cb1-7"><a href="" aria-label="7"></a>compact empty rows <span class="op">/</span> columns</span>
+<span id="cb1-8"><a href="" aria-label="8"></a>A <span class="op">=</span> <span class="fu">sparse</span>(rows, cols, values, n_rows, n_cols)</span>
+<span id="cb1-9"><a href="" aria-label="9"></a></span>
+<span id="cb1-10"><a href="" aria-label="10"></a><span class="co"># solve_pressure_system(system, t_pressures)</span></span>
+<span id="cb1-11"><a href="" aria-label="11"></a>b[terminal_rows] <span class="op">.=</span> t_pressures</span>
+<span id="cb1-12"><a href="" aria-label="12"></a>x <span class="op">=</span> A <span class="op">\</span> b</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div class="small muted">
-<p>HTML report (<code>html_report = true</code>): symbolic matrix, diagonal highlighted, click a row/column label to highlight it</p>
+<p><code>solve_tree_pressures!</code> writes the results into the tree table (next slides)</p>
 </div>
 </div></div>
 </section>
-<section id="count-unknowns" class="slide level2">
-<h2>Counting 1: the unknowns</h2>
-<p><code>Rectangle_quad_100</code> — data from the <code>.arrow</code> tables. <strong>How many unknowns?</strong> (press → to reveal)</p>
-<div class="text-06">
-<table class="caption-top">
-<thead>
-<tr class="header">
-<th style="text-align: left;">tree</th>
-<th style="text-align: right;">nodes <span class="math inline">\(n_t\)</span></th>
-<th style="text-align: right;">leaves <span class="math inline">\(L_t\)</span></th>
-<th style="text-align: left;">inflow?</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">A</td>
-<td style="text-align: right;">226</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: left;">yes</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">P</td>
-<td style="text-align: right;">226</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: left;">yes</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">V</td>
-<td style="text-align: right;">226</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: left;">no</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">B</td>
-<td style="text-align: right;">226</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: left;">no</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="fragment">
-<p>one pressure per node: $_t n_t = 4 = $ <strong>904</strong></p>
-</div>
-<div class="fragment">
-<p>one flow <span class="math inline">\(Q_t\)</span> per <strong>inflow</strong> tree: <span class="math inline">\(n_\text{in} = 2\)</span></p>
-</div>
-<div class="fragment">
-<p><span class="math display">\[
-\#\text{unknowns} \;=\; 904 + 2 \;=\; \mathbf{906}
-\]</span></p>
-</div>
-</section>
-<section id="count-inner" class="slide level2">
-<h2>Counting 2: inner-edge rows</h2>
-<p><strong>How many rows do the inner-edge equations give, and how many unknowns are left?</strong></p>
+<section id="lp" class="slide level2">
+<h2>Backflow and the L1 linear program</h2>
 <div class="columns">
-<div class="column" style="width:62%;">
+<div class="column" style="width:50%;">
 <div class="text-06">
-<table class="caption-top">
-<colgroup>
-<col style="width: 12%">
-<col style="width: 12%">
-<col style="width: 12%">
-<col style="width: 12%">
-<col style="width: 12%">
-<col style="width: 12%">
-<col style="width: 12%">
-<col style="width: 12%">
-</colgroup>
-<thead>
-<tr class="header">
-<th style="text-align: left;">tree</th>
-<th style="text-align: right;">edges</th>
-<th style="text-align: right;">group 0</th>
-<th style="text-align: right;">group 1</th>
-<th style="text-align: right;">group 2</th>
-<th style="text-align: right;">group 3</th>
-<th style="text-align: right;">rows <span class="math inline">\(c(p_i - p_j)\)</span></th>
-<th style="text-align: right;">unknowns left</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">A</td>
-<td style="text-align: right;">339</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">112</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: right;"><span class="fragment">112</span></td>
-<td style="text-align: right;"><span class="fragment">906 − 112 = <strong>794</strong></span></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">P</td>
-<td style="text-align: right;">339</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">112</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: right;"><span class="fragment">112</span></td>
-<td style="text-align: right;"><span class="fragment">794 − 112 = <strong>682</strong></span></td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">V</td>
-<td style="text-align: right;">339</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">112</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: right;"><span class="fragment">112</span></td>
-<td style="text-align: right;"><span class="fragment">682 − 112 = <strong>570</strong></span></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">B</td>
-<td style="text-align: right;">339</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">112</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: right;"><span class="fragment">112</span></td>
-<td style="text-align: right;"><span class="fragment">570 − 112 = <strong>458</strong></span></td>
-</tr>
-</tbody>
-</table>
-<p>group 0 marginal · group 1 inner · group 2 preterminal · group 3 self-edge</p>
+<p><strong>Problem</strong>: terminals at their distribution values can make <span class="math inline">\(p_i &lt; p_j\)</span> on some edges → <strong>backflow</strong> (flow against the tree direction).</p>
+<p><code>terminal_method</code>:</p>
+<ul>
+<li><code>:fixed</code>: terminals at the distribution values, backflow possible (<code>@warn</code>)</li>
+<li><code>:lp_l1</code>: solve with the distribution values; if the smallest drop $&lt; $ <code>min_pressure_drop_mmHg</code>, choose the terminal pressures by an LP (<code>choose_terminal_pressures_l1</code>, JuMP + HiGHS)</li>
+</ul>
+<p>L1 → usually <strong>only the terminals that cause backflow move</strong>, the others keep their distribution value.</p>
 </div>
-</div><div class="column" style="width:38%;">
+</div><div class="column" style="width:50%;">
 <div class="text-06">
-<div class="fragment">
-<ul>
-<li><strong>only group 1</strong> edges get a <span class="math inline">\(c_k(p_i-p_j)=\dots\)</span> row — one row per inner edge</li>
-</ul>
-</div>
-<div class="fragment">
-<ul>
-<li>group 0 (root), group 2 (leaf edges) and group 3 (self-edges): <strong>no row here</strong></li>
-</ul>
-</div>
-<div class="fragment">
-<ul>
-<li>rows per tree: <span class="math inline">\(n_t - L_t - 1 = 226-113-1 = 112\)</span></li>
-</ul>
-</div>
-<div class="fragment">
-<p><span class="math display">\[\sum = 4\cdot112 = 448\]</span> <span class="math display">\[906 - 448 = \mathbf{458}\ \text{still needed}\]</span></p>
-</div>
-</div>
-</div></div>
-<div class="small center muted">
-<p>next: boundary rows — <span class="math inline">\(Q_t\)</span> rows, outflow balance, pressure drops, absolute pressure, leaf pressures</p>
-</div>
-</section>
-<section id="count-leaves" class="slide level2">
-<h2>Counting 3: <code>add_terminal_pressure_boundary!</code></h2>
-<p><strong>Leaves of one tree have one pressure</strong> (trees may differ): every leaf is tied to the first leaf of its tree</p>
+<p>Over all unknowns <span class="math inline">\(x\)</span> and one <span class="math inline">\(e_\ell\)</span> per terminal:</p>
 <p><span class="math display">\[
-p_{\ell_{t,1}} - p_{\ell_{t,m}} = 0 \qquad m = 2,\dots,L_t
+\begin{aligned}
+\min\ &amp; \textstyle\sum_\ell e_\ell \quad (=\sum_\ell |p_\ell - p_{\text{target},\ell}|)\\
+\text{s.t.}\ &amp; A_\text{eq}\,x = b_\text{eq} \quad\text{(all rows except terminals)}\\
+&amp; p_\text{term}(1-\text{tol}) \le p_\ell \le p_\text{term}(1+\text{tol})\\
+&amp; p_i - p_j \ge \Delta p_\text{min} \quad \forall \text{ real edges}\\
+&amp; e_\ell \ge \pm(p_\ell - p_{\text{target},\ell})
+\end{aligned}
 \]</span></p>
-<div class="columns">
-<div class="column" style="width:60%;">
-<div class="text-06">
-<table class="caption-top">
-<thead>
-<tr class="header">
-<th style="text-align: left;">tree</th>
-<th style="text-align: right;">leaves <span class="math inline">\(L_t\)</span></th>
-<th style="text-align: right;">rows <span class="math inline">\(L_t - 1\)</span></th>
-<th style="text-align: right;">unknowns left</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">(after Counting 2)</td>
-<td style="text-align: right;"></td>
-<td style="text-align: right;"></td>
-<td style="text-align: right;">458</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">A</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: right;"><span class="fragment">112</span></td>
-<td style="text-align: right;"><span class="fragment">458 − 112 = <strong>346</strong></span></td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">P</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: right;"><span class="fragment">112</span></td>
-<td style="text-align: right;"><span class="fragment">346 − 112 = <strong>234</strong></span></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">V</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: right;"><span class="fragment">112</span></td>
-<td style="text-align: right;"><span class="fragment">234 − 112 = <strong>122</strong></span></td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">B</td>
-<td style="text-align: right;">113</td>
-<td style="text-align: right;"><span class="fragment">112</span></td>
-<td style="text-align: right;"><span class="fragment">122 − 112 = <strong>10</strong></span></td>
-</tr>
-</tbody>
-</table>
-</div>
-</div><div class="column" style="width:40%;">
-<div class="text-06">
-<div class="fragment">
 <ul>
-<li><span class="math inline">\(\sum_t (L_t - 1) = 4\cdot112 = 448\)</span> rows, right side <span class="math inline">\(0\)</span></li>
+<li>infeasible → error: lower <code>min_pressure_drop_mmHg</code> or widen <code>terminal_tolerance</code></li>
+<li>optimum not always unique → solved <strong>once</strong>, reused after the radius fit</li>
 </ul>
-</div>
-<div class="fragment">
-<ul>
-<li>one common value for all trees would give <span class="math inline">\(4\cdot113-1 = 451\)</span> rows (3 more)</li>
-</ul>
-</div>
-<div class="fragment">
-<ul>
-<li><strong>10 unknowns are still without an equation</strong></li>
-</ul>
-</div>
 </div>
 </div></div>
 </section>
-<section id="count-options" class="slide level2">
-<h2>Counting 4: options for the other boundaries</h2>
-<p><strong>10 left.</strong> Which boundary rows can we add, and how many rows does each give?</p>
+<section id="radius-fit" class="slide level2">
+<h2>Radius fit: hit the root flow</h2>
 <div class="text-06">
-<table class="caption-top">
-<colgroup>
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-</colgroup>
-<thead>
-<tr class="header">
-<th style="text-align: left;">boundary condition</th>
-<th style="text-align: left;">equation</th>
-<th style="text-align: right;">rows</th>
-<th style="text-align: right;">left</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">inflow of each inflow tree, <code>add_inflow_boundary!</code></td>
-<td style="text-align: left;"><span class="math inline">\(Q_t = \sum_{s} c_s\,(p_i - p_h)\)</span></td>
-<td style="text-align: right;"><span class="fragment">2</span></td>
-<td style="text-align: right;"><span class="fragment">8</span></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">outflow balance, <code>add_outflow_boundary!</code></td>
-<td style="text-align: left;"><span class="math inline">\(\sum_\text{out} c\,(p_g - p_i) - \sum_t Q_t = 0\)</span></td>
-<td style="text-align: right;"><span class="fragment">1</span></td>
-<td style="text-align: right;"><span class="fragment">7</span></td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">pressure drops (spanning pairs), <code>add_pressure_drop_boundary!</code></td>
-<td style="text-align: left;"><span class="math inline">\(p_{r_a} - p_{r_b} = P_a - P_b\)</span></td>
-<td style="text-align: right;"><span class="fragment">3</span></td>
-<td style="text-align: right;"><span class="fragment">4</span></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">absolute pressure</td>
-<td style="text-align: left;"><span class="math inline">\(p^A_1 = P_A\)</span></td>
-<td style="text-align: right;"><span class="fragment">1</span></td>
-<td style="text-align: right;"><span class="fragment"><strong>3</strong></span></td>
-</tr>
-</tbody>
-</table>
+<p>With <code>root_condition = :pressure</code>, <span class="math inline">\(Q_t\)</span> is a result — in general <span class="math inline">\(\neq\)</span> <code>LiverFlows</code> · <span class="math inline">\(s\)</span>. <code>fit_tree_radii!</code>:</p>
+<ol type="1">
+<li>solve → <span class="math inline">\(Q\)</span> (terminal pressures chosen here, <code>:fixed</code> or <code>:lp_l1</code>)</li>
+<li>scale the radii of all real edges (groups 1, 2) by <span class="math display">\[
+\lambda = \Big(\frac{Q_\text{target}}{Q}\Big)^{1/4}
+\]</span> at fixed pressures the system is linear in <span class="math inline">\(c \propto r^4\)</span> → <span class="math inline">\(Q\)</span> scales by <span class="math inline">\(\lambda^4\)</span> → <strong>exact in one step</strong>; conductances and vessel volumes recomputed (<code>set_radii!</code>)</li>
+<li>solve again with <strong>the same terminal pressures</strong>: pressures unchanged, <span class="math inline">\(|Q - Q_\text{target}|/Q_\text{target} &lt; 10^{-8}\)</span> checked; backflow checked (error with <code>:lp_l1</code>)</li>
+</ol>
+<ul>
+<li>radius ratios from the generator (Murray) are kept; the root radius is a <strong>result</strong>, logged next to <code>LiverRadii</code> · <span class="math inline">\(s^{1/3}\)</span></li>
+<li>λ is stored in <code>tree_build</code> (Arrow metadata) and <code>build_info.toml</code>, shown in the pressure report</li>
+<li><strong>not used</strong>: Murray redistribution <span class="math inline">\(r_k \propto \sqrt[3]{q_k}\)</span> at fixed pressures — unstable (siblings: <span class="math inline">\(r' \propto r^{4/3}\)</span>, the weaker branch shrinks to 0, the matrix becomes singular)</li>
+</ul>
 </div>
-<div class="fragment">
+</section>
+<section id="volume-scaling" class="slide level2">
+<h2>Volume scaling: the mesh is a part of the liver</h2>
+<div class="columns">
+<div class="column" style="width:55%;">
 <div class="text-06">
-<p><strong>3 rows are still missing</strong> — candidates (each gives the rows shown):</p>
+<p>The generator grows every tree with the flow of the <strong>whole</strong> liver; the mesh holds the share</p>
+<p><span class="math display">\[
+s = V_\text{mesh} / V_\text{liver}, \qquad V_\text{liver} = 1.5\ \text{L}
+\]</span></p>
 <table class="caption-top">
 <colgroup>
 <col style="width: 33%">
@@ -1116,122 +1388,214 @@ p_{\ell_{t,1}} - p_{\ell_{t,m}} = 0 \qquad m = 2,\dots,L_t
 </colgroup>
 <thead>
 <tr class="header">
-<th style="text-align: left;">option</th>
-<th style="text-align: left;">equation</th>
-<th style="text-align: right;">rows</th>
+<th style="text-align: left;">quantity</th>
+<th style="text-align: left;">factor</th>
+<th style="text-align: left;">reason</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td style="text-align: left;">total flow</td>
-<td style="text-align: left;"><span class="math inline">\(Q_A + Q_P = Q_\text{tot}\)</span></td>
-<td style="text-align: right;">1</td>
+<td style="text-align: left;">flow</td>
+<td style="text-align: left;"><span class="math inline">\(s\)</span></td>
+<td style="text-align: left;">perfusion per volume constant</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">flow splits</td>
-<td style="text-align: left;"><span class="math inline">\(Q_A : Q_P\)</span>, <span class="math inline">\(V : B\)</span></td>
-<td style="text-align: right;"><span class="math inline">\((n_\text{in}-1)+(n_\text{out}-1) = 2\)</span></td>
+<td style="text-align: left;">radius</td>
+<td style="text-align: left;"><span class="math inline">\(\rho\, s^{1/3}\)</span></td>
+<td style="text-align: left;">Murray <span class="math inline">\(r^3 \propto Q\)</span>; <span class="math inline">\(\rho\)</span> = <code>LiverRadii</code> / <span class="math inline">\(r_0\)</span></td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;">leaf pressure of a tree given</td>
-<td style="text-align: left;"><span class="math inline">\(p_{\ell,t} = P_{\ell,t}\)</span></td>
-<td style="text-align: right;">1 per tree, at most 3</td>
+<td style="text-align: left;">conductance</td>
+<td style="text-align: left;"><span class="math inline">\(\rho^4 s^{4/3}\)</span></td>
+<td style="text-align: left;"><span class="math inline">\(c \propto r^4\)</span>, lengths fixed</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">root flow instead of root pressure</td>
-<td style="text-align: left;"><span class="math inline">\(Q_t\)</span> given</td>
-<td style="text-align: right;">1 per tree</td>
+<td style="text-align: left;">vessel volume</td>
+<td style="text-align: left;"><span class="math inline">\(\rho^2 s^{2/3}\)</span></td>
+<td style="text-align: left;"><span class="math inline">\(V \propto r^2\)</span></td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;">coupling of leaves between trees</td>
-<td style="text-align: left;"><span class="math inline">\(Q = c_s\,(p_{\ell,a} - p_{\ell,b})\)</span></td>
-<td style="text-align: right;">per coupling</td>
+<td style="text-align: left;">pressures</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">absolute boundary values</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">lengths, coordinates</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">fixed by the mesh</td>
 </tr>
 </tbody>
 </table>
+<p>terminal compartments: <span class="math inline">\(V_T = V_\text{mesh} / n_\text{terminals}\)</span></p>
 </div>
+</div><div class="column" style="width:45%;">
+<div class="text-06">
+<p><code>compute_volume_scaling</code> → <code>apply_volume_scaling!</code>: new <code>*_scaled_*</code> columns, raw generator columns kept.</p>
+<p><code>Rectangle_quad_100</code> (tree A):</p>
+<table class="caption-top">
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(V_\text{mesh}\)</span></td>
+<td style="text-align: right;">0.200 L</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><span class="math inline">\(s\)</span></td>
+<td style="text-align: right;">0.133</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(\rho\)</span> = 1.7 mm / <span class="math inline">\(r_0\)</span></td>
+<td style="text-align: right;">0.655</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">radius factor</td>
+<td style="text-align: right;">0.335</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><span class="math inline">\(Q_\text{target}\)</span> = 0.35 · <span class="math inline">\(s\)</span></td>
+<td style="text-align: right;">0.0467 L/min</td>
+</tr>
+</tbody>
+</table>
+<p>The radius fit then scales all radii uniformly by λ, so the final radii depend only on the generator’s ratios and <span class="math inline">\(Q_\text{target}\)</span> — <span class="math inline">\(\rho\)</span> only sets the starting point.</p>
+</div>
+</div></div>
+</section>
+<section id="outputs" class="slide level2">
+<h2>Outputs: what is saved</h2>
+<div class="text-06">
+<p>New columns of <code>graphs/&lt;tree&gt;.arrow</code> (<code>solve_tree_pressures!</code>):</p>
+<table class="caption-top">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">column</th>
+<th style="text-align: left;">per</th>
+<th style="text-align: left;">meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>nodes_pressures_mmHg</code></td>
+<td style="text-align: left;">node (as <code>nodes_ids</code>)</td>
+<td style="text-align: left;">solved pressure</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>nodes_target_pressures_mmHg</code></td>
+<td style="text-align: left;">node</td>
+<td style="text-align: left;">distribution value of a terminal (others NaN); differs from the solved one where the LP moved it</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>pressure_drops_mmHg</code></td>
+<td style="text-align: left;">edge (as <code>all_edges</code>)</td>
+<td style="text-align: left;"><span class="math inline">\(p_i - p_j\)</span>; marginal edge 0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>pressure_flows_L_per_min</code></td>
+<td style="text-align: left;">edge</td>
+<td style="text-align: left;"><span class="math inline">\(q_k = c_k(p_i - p_j)\)</span>; marginal edge: <span class="math inline">\(Q_t\)</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>radius_scaled_mm</code>, <code>conductances_scaled_L_per_mmHg_min</code>, <code>volumes_scaled_L</code></td>
+<td style="text-align: left;">edge</td>
+<td style="text-align: left;">after volume scaling and radius fit</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Arrow metadata: <code>build_info</code> (settings, git commit, environment) and <code>tree_build</code> (λ, scaling)</li>
+<li><code>T.arrow</code> (<code>process_terminal_nodes</code>): <code>pressure_flows_L_per_min</code> of the preterminal edges — one row per inflow tree, plus the <strong>sum of all outflow trees</strong> → flows of the terminal compartments in the PK model</li>
+<li><code>reports/pressure_report_&lt;tree&gt;.html</code> (<code>Visualization.write_pressure_reports</code>): pressures, flows, fit and scaling of each tree, mesh slices of the distribution</li>
+</ul>
 </div>
 </section>
 <section id="result-quad-100" class="slide level2">
 <h2>Result: <code>Rectangle_quad_100</code></h2>
-<div class="columns">
-<div class="column" style="width:55%;">
 <div class="text-06">
-<p>Assembled matrix (<code>reports/pressure_matrix_Rectangle_quad_100.html</code>, after removing empty rows / columns):</p>
-<table class="caption-top">
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">equations (rows)</td>
-<td style="text-align: right;"><strong>903</strong></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">unknowns (columns)</td>
-<td style="text-align: right;"><strong>906</strong> = 4 · 226 pressures + <span class="math inline">\(Q_A\)</span>, <span class="math inline">\(Q_P\)</span></td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">missing rows</td>
-<td style="text-align: right;"><strong>3</strong> — exactly as counted</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">non-zero entries</td>
-<td style="text-align: right;">2 707 (≈ 0.33 % of <span class="math inline">\(903 \cdot 906\)</span>)</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">non-zero diagonal entries</td>
-<td style="text-align: right;">5 of 903</td>
-</tr>
-</tbody>
-</table>
-<ul>
-<li>not square → <strong>not solved</strong> (<code>sol = nothing</code>), the count on the previous slides is confirmed by the code</li>
-<li>the zero diagonal is only a matter of the row / column order (rows = edges, columns = nodes); a sparse LU pivots, so it is not a problem in itself</li>
-</ul>
-</div>
-</div><div class="column" style="width:45%;">
-<div class="text-06">
-<p><strong>Rows by type</strong></p>
-<table class="caption-top">
+<p>Settings: <code>:gaussian</code>, <span class="math inline">\(\ell = R/2\)</span> (<span class="math inline">\(R\)</span> = 81.4 mm), tol 0.2, <code>root_condition = :pressure</code>, <code>terminal_method = :lp_l1</code>, <span class="math inline">\(\Delta p_\text{min} = 10^{-4}\)</span> mmHg</p>
+<table class="caption-top" style="width:100%;">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+</colgroup>
 <thead>
 <tr class="header">
-<th style="text-align: left;">type</th>
-<th style="text-align: right;">rows</th>
+<th style="text-align: left;">tree</th>
+<th style="text-align: left;">system</th>
+<th style="text-align: right;"><span class="math inline">\(p_\text{root}\)</span> [mmHg]</th>
+<th style="text-align: left;">terminal <span class="math inline">\(p\)</span> [mmHg]</th>
+<th style="text-align: right;"><span class="math inline">\(Q_t\)</span> [L/min]</th>
+<th style="text-align: right;">λ</th>
+<th style="text-align: right;"><span class="math inline">\(r_\text{root}\)</span> [mm]</th>
+<th style="text-align: right;">LP moved</th>
+<th style="text-align: right;">backflow</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td style="text-align: left;">inner edges <span class="math inline">\(c(p_i-p_j)\)</span></td>
-<td style="text-align: right;"><span class="math inline">\(4 \cdot 112 = 448\)</span></td>
+<td style="text-align: left;">A</td>
+<td style="text-align: left;">203 × 203</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: left;">20.0 … 28.5</td>
+<td style="text-align: right;">0.0467</td>
+<td style="text-align: right;">0.543</td>
+<td style="text-align: right;">0.47</td>
+<td style="text-align: right;">2 / 101</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">leaf pressure per tree</td>
-<td style="text-align: right;"><span class="math inline">\(4 \cdot 112 = 448\)</span></td>
+<td style="text-align: left;">P</td>
+<td style="text-align: left;">203 × 203</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: left;">6.4 … 9.4</td>
+<td style="text-align: right;">0.133</td>
+<td style="text-align: right;">0.656</td>
+<td style="text-align: right;">1.68</td>
+<td style="text-align: right;">29 / 101</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;"><span class="math inline">\(Q_t\)</span> rows</td>
-<td style="text-align: right;">2</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">outflow balance</td>
-<td style="text-align: right;">1</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">pressure drops (spanning)</td>
+<td style="text-align: left;">V</td>
+<td style="text-align: left;">203 × 203</td>
 <td style="text-align: right;">3</td>
+<td style="text-align: left;">3.3 … 4.8</td>
+<td style="text-align: right;">0.180</td>
+<td style="text-align: right;">1.370</td>
+<td style="text-align: right;">2.10</td>
+<td style="text-align: right;">48 / 101</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">absolute pressure <span class="math inline">\(p^A_1\)</span></td>
-<td style="text-align: right;">1</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;"><strong>total</strong></td>
-<td style="text-align: right;"><strong>903</strong></td>
+<td style="text-align: left;">B</td>
+<td style="text-align: left;">203 × 203</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">6.0 … 8.4</td>
+<td style="text-align: right;"><span class="math inline">\(1.7\cdot10^{-5}\)</span></td>
+<td style="text-align: right;">0.150</td>
+<td style="text-align: right;">0.15</td>
+<td style="text-align: right;">40 / 101</td>
+<td style="text-align: right;">0</td>
 </tr>
 </tbody>
 </table>
+<ul>
+<li>every <span class="math inline">\(Q_t\)</span> = <code>LiverFlows</code> · <span class="math inline">\(s\)</span>; smallest edge drop = <span class="math inline">\(10^{-4}\)</span> mmHg in every tree → no backflow</li>
+<li><code>Rectangle_quad_10000</code> (20 002 nodes, 10 001 terminals per tree): same settings, no backflow; LP moved A 16, P 2 155, V 3 305, B 2 372 terminals</li>
+<li>A moves few terminals, P, V, B many — likely because their band (± 20 %) is wide compared to the root → terminal drop (A: 80 → 25, P: 10 → 8 mmHg)</li>
+</ul>
 </div>
-</div></div>
 <div class="small center muted">
-<p>open the report in a browser: click a row / column label to highlight it, <code>Esc</code> clears</p>
+<p>from <code>graphs/&lt;tree&gt;.arrow</code> and <code>build_info.toml</code> of the current build</p>
 </div>
 </section>
 <section id="matlab-comparison" class="slide level2">
@@ -1247,19 +1611,19 @@ p_{\ell_{t,1}} - p_{\ell_{t,m}} = 0 \qquad m = 2,\dots,L_t
 <thead>
 <tr class="header">
 <th style="text-align: left;"></th>
-<th style="text-align: left;"><strong>ours</strong> (<code>pressure.jl</code>)</th>
+<th style="text-align: left;"><strong>ours</strong> (<code>trees_processing/pressure/</code>)</th>
 <th style="text-align: left;"><strong>MATLAB</strong></th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td style="text-align: left;">conductance</td>
-<td style="text-align: left;"><span class="math inline">\(c = \pi d^4 / (128\,\mu\, l)\)</span>, Pa, L/s</td>
-<td style="text-align: left;">same, × <code>cf</code> → mmHg, mL/min (better scaled)</td>
+<td style="text-align: left;">units</td>
+<td style="text-align: left;">mmHg, L/min</td>
+<td style="text-align: left;">mmHg, mL/min (<code>cf</code>)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">network</td>
-<td style="text-align: left;">4 separate trees A, P, V, B</td>
+<td style="text-align: left;">4 trees, <strong>each solved on its own</strong></td>
 <td style="text-align: left;">one graph: HA, PV, sinusoids, HV, vena cava</td>
 </tr>
 <tr class="odd">
@@ -1269,160 +1633,35 @@ p_{\ell_{t,1}} - p_{\ell_{t,m}} = 0 \qquad m = 2,\dots,L_t
 </tr>
 <tr class="even">
 <td style="text-align: left;">unknowns</td>
-<td style="text-align: left;">node pressures + <span class="math inline">\(Q_A, Q_P\)</span></td>
+<td style="text-align: left;">node pressures + <span class="math inline">\(Q_t\)</span> (per tree)</td>
 <td style="text-align: left;">node pressures + <span class="math inline">\(Q_{HA}, Q_{PV}\)</span></td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;">root edge</td>
-<td style="text-align: left;">node <span class="math inline">\(0\)</span> has no column, <span class="math inline">\(c_{k_0}\)</span> not used</td>
-<td style="text-align: left;">inlet / outlet are real nodes, <span class="math inline">\(c\)</span> of the root edge is used</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">inflow</td>
-<td style="text-align: left;"><span class="math inline">\(Q_t\)</span> = flow into the successors of the root</td>
-<td style="text-align: left;"><span class="math inline">\(Q_t\)</span> = source term in the KCL row of the inlet node</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">outflow balance</td>
-<td style="text-align: left;">explicit row, <span class="math inline">\(\sum_\text{out} - \sum Q_t = 0\)</span></td>
-<td style="text-align: left;">KCL at outlet, then <strong>dropped</strong> (redundant: graph connected)</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">pressure drops</td>
-<td style="text-align: left;"><span class="math inline">\(n_\text{in} + n_\text{out} - 1 = 3\)</span> rows</td>
-<td style="text-align: left;"><span class="math inline">\(p_{in} - p_{out} = \Delta P\)</span>: 2 rows (1 outlet)</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">reference pressure</td>
-<td style="text-align: left;"><span class="math inline">\(p^A_1 = 80\)</span> mmHg</td>
-<td style="text-align: left;">outlet <strong>grounded</strong>: <span class="math inline">\(p_{out} = 0\)</span> (row + column removed)</td>
+<td style="text-align: left;">root</td>
+<td style="text-align: left;"><span class="math inline">\(p_\text{root}\)</span> fixed, <span class="math inline">\(Q_t\)</span> a result (or the other way round)</td>
+<td style="text-align: left;">inlet pressures fixed, outlet grounded <span class="math inline">\(p=0\)</span></td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">leaves</td>
-<td style="text-align: left;">equal pressure per tree, <span class="math inline">\(L_t - 1\)</span> rows</td>
+<td style="text-align: left;">each terminal fixed by the <strong>spatial distribution</strong> (+ LP)</td>
 <td style="text-align: left;">HA, PV share terminal nodes; <strong>sinusoid edges</strong> to HV → normal KCL</td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;">flow target</td>
+<td style="text-align: left;">radii scaled by λ until <span class="math inline">\(Q_t\)</span> = <code>LiverFlows</code> · <span class="math inline">\(s\)</span></td>
+<td style="text-align: left;">flows are a result of the network</td>
+</tr>
+<tr class="even">
 <td style="text-align: left;">square?</td>
-<td style="text-align: left;"><strong>3 rows missing</strong></td>
-<td style="text-align: left;">yes: <span class="math inline">\(n + 1\)</span> rows, <span class="math inline">\(n + 1\)</span> unknowns</td>
+<td style="text-align: left;"><strong>yes</strong>, per tree</td>
+<td style="text-align: left;">yes</td>
 </tr>
 </tbody>
 </table>
 </div>
 <div class="small center muted">
-<p>both prescribe the boundary <strong>pressures</strong> and solve for the inflows <span class="math inline">\(Q\)</span> — the difference is the leaves: coupling edges between the trees close the system</p>
+<p>MATLAB couples inflow and outflow at the leaves; we prescribe the leaf pressures, so the trees decouple — mass balance per terminal is not enforced (next slide)</p>
 <p>Tithof J, Pruett TL, Rao JS. 2023 Lumped parameter liver simulation to predict acute haemodynamic alterations following partial resections. <em>J. R. Soc. Interface</em> <strong>20</strong>: 20230444. <a href="https://doi.org/10.1098/rsif.2023.0444">doi:10.1098/rsif.2023.0444</a></p>
-</div>
-</section>
-<section id="result-trio-10" class="slide level2">
-<h2>Result: <code>Rectangle_trio_10</code></h2>
-<div class="columns">
-<div class="column" style="width:50%;">
-<div class="text-06">
-<p>The MATLAB setting: inflow <strong>A</strong> (HA), <strong>P</strong> (PV), outflow <strong>V</strong> (HV) — no B</p>
-<table class="caption-top">
-<thead>
-<tr class="header">
-<th style="text-align: left;">tree</th>
-<th style="text-align: right;">nodes</th>
-<th style="text-align: right;">leaves</th>
-<th style="text-align: right;">edges</th>
-<th style="text-align: right;">group 1</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">A</td>
-<td style="text-align: right;">26</td>
-<td style="text-align: right;">13</td>
-<td style="text-align: right;">39</td>
-<td style="text-align: right;">12</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">P</td>
-<td style="text-align: right;">26</td>
-<td style="text-align: right;">13</td>
-<td style="text-align: right;">39</td>
-<td style="text-align: right;">12</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">V</td>
-<td style="text-align: right;">26</td>
-<td style="text-align: right;">13</td>
-<td style="text-align: right;">39</td>
-<td style="text-align: right;">12</td>
-</tr>
-</tbody>
-</table>
-<p><code>reports/pressure_matrix_Rectangle_trio_10.html</code>:</p>
-<table class="caption-top">
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">unknowns</td>
-<td style="text-align: right;"><strong>80</strong> = 3 · 26 + <span class="math inline">\(Q_A\)</span>, <span class="math inline">\(Q_P\)</span></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">equations</td>
-<td style="text-align: right;"><strong>78</strong></td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">missing rows</td>
-<td style="text-align: right;"><strong>2</strong></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">non-zero entries</td>
-<td style="text-align: right;">231</td>
-</tr>
-</tbody>
-</table>
-</div>
-</div><div class="column" style="width:50%;">
-<div class="text-06">
-<p><strong>Rows by type</strong></p>
-<table class="caption-top">
-<thead>
-<tr class="header">
-<th style="text-align: left;">type</th>
-<th style="text-align: right;">rows</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">inner edges <span class="math inline">\(c(p_i-p_j)\)</span></td>
-<td style="text-align: right;"><span class="math inline">\(3 \cdot 12 = 36\)</span></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">leaf pressure per tree</td>
-<td style="text-align: right;"><span class="math inline">\(3 \cdot 12 = 36\)</span></td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;"><span class="math inline">\(Q_t\)</span> rows</td>
-<td style="text-align: right;">2</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">outflow balance</td>
-<td style="text-align: right;">1</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">pressure drops (A–V, P–V)</td>
-<td style="text-align: right;">2</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">absolute pressure <span class="math inline">\(p^A_1\)</span></td>
-<td style="text-align: right;">1</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;"><strong>total</strong></td>
-<td style="text-align: right;"><strong>78</strong></td>
-</tr>
-</tbody>
-</table>
-<p><strong>Missing rows = number of trees − 1:</strong> trio 3 − 1 = <strong>2</strong>, quad 4 − 1 = <strong>3</strong></p>
-</div>
-</div></div>
-<div class="small center muted">
-<p>each tree has its own leaf pressure → one free value per tree, one of them fixed by the boundary rows. MATLAB has no such gap: its sinusoid edges couple the HA/PV leaves to HV, so the leaf pressures follow from normal KCL rows.</p>
 </div>
 </section>
 <section>
@@ -1434,27 +1673,28 @@ p_{\ell_{t,1}} - p_{\ell_{t,m}} = 0 \qquad m = 2,\dots,L_t
 <h2>Challenges: model and numerics</h2>
 <div class="cards">
 <div class="card">
-<p><strong>Leaf pressures</strong></p>
+<p><strong>Mass balance per terminal</strong></p>
 <ul>
-<li>leaves of <strong>one tree</strong> have one pressure, different trees may differ</li>
-<li>the capillary bed between the trees is not modelled yet</li>
-<li>open: conditions that fix the flows (total flow, splits, leaf pressures) — see the counting slides</li>
+<li>totals match: <span class="math inline">\(Q_A + Q_P = 0.180 = Q_V\)</span> L/min (+ B)</li>
+<li>per terminal <strong>not</strong>: inflow (A + P) / outflow (V + B) in <code>quad_100</code> from 0.002 to <span class="math inline">\(1.4\cdot10^4\)</span>, median 4.7</li>
+<li>the trees are solved independently; the terminal pressures of A, P and V, B are not linked</li>
+<li>options: couple the terminals (one terminal pressure shared by all trees, or sinusoid-like edges, as MATLAB), or correct in <code>T.arrow</code></li>
 </ul>
 </div>
 <div class="card">
-<p><strong>Conditioning</strong></p>
+<p><strong>Terminal pressures</strong></p>
 <ul>
-<li><span class="math inline">\(c \propto d^4\)</span>: diameters over 2–3 orders of magnitude → <span class="math inline">\(c\)</span> over <strong>8–12 orders</strong></li>
-<li>mixed units in one matrix: <span class="math inline">\(c\)</span> (L/(Pa·s)), <span class="math inline">\(\pm1\)</span> rows, Pa on the right side</li>
-<li>→ scale rows / unknowns (e.g.&nbsp;pressures in mmHg, <span class="math inline">\(c\)</span> normalised) before a direct solve</li>
+<li>the distribution is a modelling choice: shape, <span class="math inline">\(\ell\)</span>, tol → sensitivity of the flows</li>
+<li>the LP moves many terminals in P, V, B (up to 48 / 101): small root → terminal drop compared to the band</li>
+<li><span class="math inline">\(\Delta p_\text{min}\)</span> and tol must be compatible, otherwise the LP is infeasible</li>
 </ul>
 </div>
 <div class="card">
 <p><strong>Size and solver</strong></p>
 <ul>
-<li><span class="math inline">\(N \sim 10^6\)</span> nodes per tree → sparse LU (<code>A \ b</code>, UMFPACK) is fine in memory, but slow to build if not compacted</li>
-<li>trees are <strong>acyclic</strong>: pressures can be computed tree by tree (resistances add up) in <span class="math inline">\(O(N)\)</span> — a check for the matrix solution</li>
-<li>validation: <span class="math inline">\(Q_A : Q_P \approx 1 : 3\)</span> (physiology), mass balance <span class="math inline">\(\sum Q_\text{in} = \sum Q_\text{out}\)</span></li>
+<li>one tree at a time, <code>A \ b</code> (UMFPACK); the LP (HiGHS) has <span class="math inline">\(\sim 2N\)</span> variables and constraints per edge — cost for <span class="math inline">\(10^6\)</span> terminals not measured yet</li>
+<li>trees are <strong>acyclic</strong>: pressures can also be computed tree by tree (resistances add up) in <span class="math inline">\(O(N)\)</span> — a check for the matrix solution</li>
+<li>the radius fit keeps the generator’s ratios; root radii differ from <code>LiverRadii</code> · <span class="math inline">\(s^{1/3}\)</span></li>
 </ul>
 </div>
 </div>
@@ -1462,20 +1702,20 @@ p_{\ell_{t,1}} - p_{\ell_{t,m}} = 0 \qquad m = 2,\dots,L_t
 <section id="status" class="slide level2">
 <h2>Status and next steps</h2>
 <div class="text-06">
-<p><strong>Done</strong> (<code>src/trees_processing/trees/pressure.jl</code>)</p>
+<p><strong>Done</strong> (<code>src/trees_processing/pressure/</code>)</p>
 <ul>
-<li>conductances, inner-edge rows for inflow and outflow trees (one function, sign <span class="math inline">\(\sigma\)</span>)</li>
-<li>boundary rows: <span class="math inline">\(Q_t\)</span> per inflow tree, one outflow balance, pressure drops per (in, out) pair, absolute pressure, leaf pressure per tree</li>
-<li>assembly in COO form, one <code>sparse</code> call; HTML report of the symbolic matrix with row/column highlighting</li>
-<li>compact numbering of rows / columns; <code>Rectangle_quad_100</code>: 903 equations × 906 unknowns (3 rows missing)</li>
-<li><code>node_pressures</code>, <code>edge_pressure_drops</code>, <code>tree_pressure_results</code>: pressure per node, drop per edge, aligned with <code>nodes_ids</code> / <code>all_edges</code></li>
+<li>one square system per tree: inner-edge rows (one function, sign <span class="math inline">\(\sigma\)</span>), root flow <span class="math inline">\(Q_t\)</span>, root condition (<code>:pressure</code> / <code>:flow</code>), one row per terminal</li>
+<li>terminal pressures from a Gaussian / log-normal distribution over the mesh, mapped into a band per tree; <code>pressure.vtu</code>, <code>pressure_volume.vti</code></li>
+<li>no backflow: L1 linear program on the terminal pressures (<code>:lp_l1</code>)</li>
+<li>radii fitted by λ so that <span class="math inline">\(Q_t\)</span> = <code>LiverFlows</code> · <span class="math inline">\(s\)</span>; volume scaling of all trees to the mesh</li>
+<li>results in <code>&lt;tree&gt;.arrow</code>, flows of the terminals in <code>T.arrow</code>; provenance in <code>build_info.toml</code> and Arrow metadata; HTML pressure reports</li>
 </ul>
 <p><strong>Next</strong></p>
 <ol type="1">
-<li>count the rows step by step (counting slides) and decide the missing boundary conditions</li>
-<li>run <code>Rectangle_trio</code> (graphs not built yet) and check square / full rank</li>
-<li>check residual, <span class="math inline">\(\sum Q_\text{in} = \sum Q_\text{out}\)</span>; compare with a tree-by-tree (resistance) solution</li>
-<li>edge flows <span class="math inline">\(q_k = c_k(p_i - p_j)\)</span> → flow values for the pharmacokinetic simulation</li>
+<li>mass balance per terminal: couple inflow and outflow trees at the terminals</li>
+<li>sensitivity of the terminal flows to the distribution (shape, <span class="math inline">\(\ell\)</span>, tol) and to <span class="math inline">\(\Delta p_\text{min}\)</span></li>
+<li>check against a tree-by-tree (resistance) solution; residual of <span class="math inline">\(A x = b\)</span></li>
+<li>performance of the LP for <span class="math inline">\(10^6\)</span> terminals</li>
 </ol>
 </div>
 

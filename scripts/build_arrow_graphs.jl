@@ -42,8 +42,9 @@ function main(;
     # === Graph options ===
     # options for graph, i.e., number of nodes and type of tree
     t_options = TreeOptions(
-        n_nodes = [10, 100, 1000, 10000],  #10, 100, 1000, 10000, 100000, 1000000, 10000000
+        n_nodes = [10, 100, 1000, 10000, 100000, 1000000],  #10, 100, 1000, 10000, 100000, 1000000, 10000000
         tree_configurations = [
+            "Cube_quad",
             "Rectangle_quad",
         ],
     ),
@@ -55,7 +56,7 @@ function main(;
     #   :lp_l1 = distribution values where possible, otherwise an LP moves as few terminals as possible
     #   (within the same band) so that every edge has a pressure drop ≥ min_pressure_drop_mmHg (no backflow)
     pressure_distrib = PressureDistribution(
-        id = :gaussian,
+        id = :log_normal,
         terminal_tolerance = 0.2,
         terminal_method = :lp_l1,
         min_pressure_drop_mmHg = 1e-4,

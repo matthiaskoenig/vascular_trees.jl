@@ -36,6 +36,7 @@ function main(;
     t_options = TreeOptions(
         n_nodes = [10, 100, 1000, 10000],  #, 100, 1000, 10000, 100000, 1000000
         tree_configurations = [
+            "Cube_quad",
             "Rectangle_quad",
             #"Rectangle_trio",
         ],
