@@ -14,15 +14,15 @@ Only the input files of step 1 must be placed by hand (see
 [Results folder structure](project_structure.md#results-folder-structure)); the output
 folders of steps 2–4 are created by the run scripts when needed.
 
-Every run script defines a function `main` whose keyword arguments are the options (with the
-defaults written in the script). Started from the terminal, the script calls `main()` with
-these defaults. In the REPL, the script can be loaded without starting a run and `main` called
-with other options:
+Every run script is a flat script split into cells (lines starting with `##`):
+`Packages`, `Options`, `Setup` and `Run`. The options are plain variables in the `## Options`
+cell. Started from the terminal, the script runs top to bottom with these values. In VS Code
+(Julia REPL) the script can be run step by step:
 
-```julia
-julia> includet("scripts/run_simulations.jl")   # include, if Revise is not loaded
-julia> main(t_options = TreeOptions(n_nodes = [10], tree_configurations = ["Rectangle_quad"]))
-```
+- Shift+Enter runs the block under the cursor and moves to the next one;
+  Alt+Enter runs the whole cell.
+- To change an option, edit it in the `## Options` cell, run that line again, then run the
+  `## Run` cell.
 
 ## 1. Generate vascular trees
 
@@ -42,7 +42,7 @@ graph directory:
 julia --project scripts/build_arrow_graphs.jl
 ```
 
-Which trees are processed is set by the `t_options` keyword argument of `main` in
+Which trees are processed is set by `t_options` in the `## Options` cell of
 [the script](../scripts/build_arrow_graphs.jl) (a `TreeOptions` with `n_nodes` and
 `tree_configurations`). The resulting `.arrow` tables are written to the `graphs/`
 subfolder of the graph directory (created if needed).
@@ -53,7 +53,7 @@ subfolder of the graph directory (created if needed).
 julia --project scripts/run_simulations.jl
 ```
 
-The options are the keyword arguments of `main` in [the script](../scripts/run_simulations.jl).
+The options are set in the `## Options` cell of [the script](../scripts/run_simulations.jl).
 
 ### Options
 
@@ -104,10 +104,10 @@ In the graph directory:
 julia --project scripts/create_vtk.jl
 ```
 
-Writes the results of step 3 as time-dependent VTKHDF files. Options (keyword arguments of
-`main` in [the script](../scripts/create_vtk.jl)): `t_options`, `flow_scaling_factors` and `dt` — they
-select the simulation files, so they must be the values used in step 3
-(`dt = (tspan[2] - tspan[1]) / steps`).
+Writes the results of step 3 as time-dependent VTKHDF files. Options (`## Options` cell of
+[the script](../scripts/create_vtk.jl)): `t_options`, `flow_scaling_factors`, `dt` and
+`independent_trees` — they select the simulation files, so they must be the values used in
+step 3 (`dt = (tspan[2] - tspan[1]) / steps`).
 
 Output in the graph directory: `vtkhdf/<tree>[_<f>Q]_<dt>_dt.vtkhdf`, one file per vascular
 tree (the terminal part `T` has no geometry of its own). Each file contains the lines (edges)

@@ -39,7 +39,7 @@ See also: [Usage](usage.md) · [back to README](../README.md)
 
 ```
 Project.toml / Manifest.toml  # package dependencies (Manifest committed for reproducibility)
-scripts/                      # run scripts, each defines main(; options...)
+scripts/                      # run scripts, flat with ## cells (Packages, Options, Setup, Run)
 ├── build_arrow_graphs.jl     #   convert generated trees to .arrow tables
 ├── run_simulations.jl        #   coupled-tree simulations
 ├── create_vtk.jl             #   VTKHDF files of the simulation results (ParaView)

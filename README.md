@@ -57,9 +57,9 @@ julia --project scripts/run_simulations.jl
 julia --project scripts/create_vtk.jl
 ```
 
-The options (tree configurations, numbers of nodes, solver, benchmarking, ...) are the
-keyword arguments of the `main` function of each script; the defaults are written in the
-script. Only the generated trees must be placed in the
+The options (tree configurations, numbers of nodes, solver, benchmarking, ...) are set in the
+`## Options` cell of each script. In VS Code the scripts can also be run block by block
+(Shift+Enter) or cell by cell (Alt+Enter). Only the generated trees must be placed in the
 [`results/` folder](docs/project_structure.md#results-folder-structure) by hand; the output
 folders are created by the scripts.
 All options and outputs: [docs/usage.md](docs/usage.md).
@@ -72,7 +72,7 @@ must exist in `results/julia_vessel_trees/Rectangle_quad/Rectangle_quad_10/julia
 
 ```julia
 using VascularTrees
-using VascularTrees.TreesProcessing: process_julia_graph, process_terminal_nodes
+using VascularTrees.TreesProcessing: process_julia_graph
 using VascularTrees.Simulation: run_simulations
 using VascularTrees.Visualization: write_vtkhdf_files
 
@@ -81,9 +81,8 @@ cfg = "Rectangle_quad"
 tree_info = TreeStructure(; tree_configuration = cfg, n_node = 10,
                           tree_components = trees.vascular_trees[cfg])
 
-# build the .arrow tables
-process_julia_graph(tree_info)
-process_terminal_nodes(tree_info)
+# build the .arrow tables of the trees and of the terminal nodes (T.arrow)
+process_julia_graph(tree_info, PressureDistribution(id = :gaussian, length_scale = 25.0))
 
 # simulate 16 min with 800 time steps and save the solutions
 run_simulations(
@@ -96,8 +95,8 @@ run_simulations(
     BenchmarkOptions(),
 )
 
-# VTKHDF files for ParaView (flow scaling factor 1.0, dt = 16.0 / 800)
-write_vtkhdf_files(tree_info, 1.0, 0.02)
+# VTKHDF files for ParaView (coupled simulation, flow scaling factor 1.0, dt = 16.0 / 800)
+write_vtkhdf_files(tree_info, String[], 1.0, 0.02)
 ```
 
 ## Documentation

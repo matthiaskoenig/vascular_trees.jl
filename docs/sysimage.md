@@ -85,5 +85,6 @@ Check that the sysimage is used:
 julia> unsafe_string(Base.JLOptions().image_file)   # …/vascular_trees.jl/JuliaSysimage.so
 ```
 
-Note: the scripts in `scripts/` only run their `main()` when started from the terminal, so
-`includet("scripts/run_simulations.jl")` in the REPL defines `main` without starting a run.
+Note: the scripts in `scripts/` have no `main` function; `include` runs the whole script.
+To run only parts of a script in the REPL, use Shift+Enter (block) or Alt+Enter (`##` cell)
+in VS Code.

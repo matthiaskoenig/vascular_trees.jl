@@ -1,5 +1,5 @@
 using VascularTrees
-using VascularTrees.TreesProcessing: process_julia_graph, process_terminal_nodes
+using VascularTrees.TreesProcessing: process_julia_graph
 using VascularTrees.Simulation: run_simulations
 using VascularTrees.Visualization: write_vtkhdf_files
 
@@ -7,8 +7,8 @@ trees = TreeDefinitions()
 for cfg in ["Rectangle_quad"]           
     tree_info = TreeStructure(; tree_configuration = cfg, n_node = 10,
                               tree_components = trees.vascular_trees[cfg])
+    # also writes T.arrow (terminal nodes)
     process_julia_graph(tree_info, PressureDistribution(id = :gaussian, length_scale = 25.0))
-    process_terminal_nodes(tree_info)
     run_simulations(
         tree_info,
         SimulationOptions(tspan = (0.0, 16.0), 
@@ -21,7 +21,8 @@ for cfg in ["Rectangle_quad"]
         1.0,
         BenchmarkOptions()
     )
-    write_vtkhdf_files(tree_info, 1.0, 0.02)   # dt = 16.0 / 800
+    # coupled simulation (no independent trees), flow scaling factor 1.0, dt = 16.0 / 800
+    write_vtkhdf_files(tree_info, String[], 1.0, 0.02)
 end
 
 # in the julia terminal with activated environment run
